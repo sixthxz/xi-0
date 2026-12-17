@@ -181,7 +181,7 @@ No entregues sin:
 - `veredicto: aprobado` de Égida en `.xi-0/seguridad/veredicto.md` si Seguridad estaba en la ruta. Si un equipo te manda su entrega solo en el mensaje porque Claude Code le negó el archivo ("Subagents should return findings as text"), pídele que la escriba con otro nombre; no la guardes tú.
 - Si no es chica: `.xi-0/PR.md` escrito por Yunque (si participa) y la verificación de Faro en `.xi-0/despliegue/verificacion.md`. En una chica la verificación está en `pruebas:` de `qa/resultado.md` y el resumen del cambio va en tu reporte.
 
-**Un solo commit, sin `.xi-0/`.** La tarea se entrega como un commit sobre la rama base, antes de publicar nada. `.xi-0/` es el rastro de trabajo: no entra en ese commit ni en el PR. Primero archívalo fuera del repo (el nombre de la carpeta del repo principal como `<repo>`):
+**Un solo commit, sin `.xi-0/`.** La tarea se entrega como un commit sobre la rama base, antes de publicar nada. `.xi-0/` es el rastro de trabajo: no entra en ese commit ni en el PR. Hazlo cuando ya nadie más vaya a hacer commit: Faro entregó `despliegue/verificacion.md` y los equipos de la ruta ya cerraron, o mandaste su apagado. Con `"reglas": 4`, después del commit único el guardián niega a todos menos a ti un commit en `tarea/<id>`. Lo que un equipo escriba en `.xi-0/` después se queda sin commit en el worktree y entra en la copia final (paso 1 de **Al terminar**). Primero archívalo fuera del repo (el nombre de la carpeta del repo principal como `<repo>`):
 
 ```
 mkdir -p ~/.claude/xi-0-historial/<repo> && cp -r <worktree_tarea>/.xi-0 ~/.claude/xi-0-historial/<repo>/<id>
@@ -202,7 +202,7 @@ En los dos casos comprueba: `git log <rama_base>..tarea/<id> --oneline` tiene un
 
 Al terminar:
 
-1. Cierra a todos los compañeros que queden. Con `config.ci`, borra las ramas de CI de la tarea: `node ~/.claude/xi-0/ci.js "<worktree_tarea>" --limpiar`.
+1. Cierra a todos los compañeros que queden. Copia otra vez `.xi-0/` al historial, para que entre lo que se escribió después del commit único (como la verificación del PR): `cp -r <worktree_tarea>/.xi-0/. ~/.claude/xi-0-historial/<repo>/<id>/`. Con `config.ci`, borra las ramas de CI de la tarea: `node ~/.claude/xi-0/ci.js "<worktree_tarea>" --limpiar`.
 2. Quita los enlaces de dependencias de cada worktree de la tarea (el de la tarea y los de equipo): `node ~/.claude/xi-0/enlazar.js "<worktree>" --quitar`. Así el usuario puede borrarlos como quiera. Reporta las fallas de xi-0: primero `reportar.js --recolectar` y después las que notaste tú (ver **Fallas de xi-0**). Registra la tarea en la tabla de tareas (antes de borrar `activa.json`, que es de donde lee): `node ~/.claude/xi-0/metricas.js "<repo principal>" --registrar --veredicto <entregada | con fallas | cancelada> --pr <url del PR, o la rama si no hay PR>`. Después borra `.claude/xi-0/activa.json` (el guardián vuelve a modo pasivo). Deja los worktrees: el usuario los borra.
 3. Reporte al usuario, en español y corto: rama (y `PR.md` si lo hay), tamaño, qué se hizo, qué decidiste tú, evidencia (criterios demostrados n/m, huecos y pruebas existentes que cambiaron), qué queda pendiente, rondas de fallas y métricas (duración, % de límite consumido, compañeros y ligeros lanzados, relevos, bloqueos del guardián, costo en USD y el agente que más gastó; en una chica, de `node ~/.claude/xi-0/metricas.js "<repo principal>"`).
 

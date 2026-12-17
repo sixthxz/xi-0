@@ -511,6 +511,33 @@ function reglaCommitChica(quien, comando, activa, raizTarea, limite) {
   }
 }
 
+// Reglas 4: después del commit único nadie más hace commit en la rama de la tarea. En tareas reales, un líder
+// de fase o DevOps hizo commit de .xi-0/despliegue/ encima del commit único; la rama volvió a traer .xi-0/ y el
+// PR quedó negado (issues 32, 36 y 50). El commit único se reconoce sin marca de nadie: la rama tiene commits
+// sobre la base y ninguno trae .xi-0/ (en una mediana el primero, "abrir tarea", lo trae; en una chica no hay
+// commits antes del único). Solo xi-0 puede deshacerlo y rehacerlo.
+const CREA_COMMIT = /^(commit|merge|cherry-pick|revert|am|pull)$/;
+function reglaCommitCerrado(cfg, quien, comando, activa, raiz, cwd) {
+  if (quien.rol === 'xi-0' || !reglasRastro(activa) || !activa.rama) return;
+  const lista = expandirVariables(piezas(comando));
+  const carpetas = carpetasDePiezas(lista, cwd || raiz);
+  const base = cfg.rama_base || 'main';
+  lista.forEach((p, i) => {
+    const g = subcomandoGit(p);
+    if (!g || !CREA_COMMIT.test(g.sub)) return;
+    const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=false', '-C', win(carpetas[i]), ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    let rama; let encima; let rastro;
+    try {
+      rama = git('symbolic-ref', '--short', '-q', 'HEAD');
+      if (rama !== activa.rama) return;
+      encima = Number(git('rev-list', '--count', `${base}..HEAD`));
+      rastro = git('diff', '--name-only', `${base}...HEAD`, '--', '.xi-0');
+    } catch { return; } // sin rama o sin base aquí: esta regla no bloquea por eso
+    if (encima >= 1 && !rastro)
+      negar(`${rama} ya tiene el commit único de la entrega: nadie más hace commit encima (volvería a meter .xi-0/ en la rama o cambiaría lo que pasó QA y el CI). Lo que escribas en .xi-0/ se queda sin commit: xi-0 lo archiva al cerrar. Si hace falta cambiar código, avísale a tu líder: xi-0 deshace el commit único y lo rehace.`);
+  });
+}
+
 // Archivos de .xi-0/ ya preparados para el commit en la copia de la tarea.
 function rastroPreparado(raizTarea) {
   try {
@@ -857,6 +884,7 @@ function atender() {
         reglaEsperas(quien, e.tool_input || {}, activa, [raizTarea, raizWorktree(path.join(e.cwd || process.cwd(), 'x'))]);
         reglaComandos(cfg, quien, e.tool_input.command || '', raizTarea, activa);
         reglaCommitChica(quien, e.tool_input.command || '', activa, raizTarea, limite);
+        reglaCommitCerrado(cfg, quien, e.tool_input.command || '', activa, raiz, e.cwd);
       }
       else if (['Write', 'Edit', 'NotebookEdit'].includes(e.tool_name)) {
         if (quien.rol === 'desconocido') negar(`"${quien.equipo}" no pertenece al equipo xi-0 y no puede escribir mientras hay una tarea activa.`);

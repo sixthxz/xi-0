@@ -312,6 +312,16 @@ const CASOS = [
   ['rastro: chica, sin .xi-0 pasa', 'r4Chica', 'forja', bash('git add -A -- . ":!.xi-0" && git commit -m "fix: fecha"'), PASA, { qa: QA_COMPLETO }],
   ['rastro: chica, con :(exclude) pasa', 'r4Chica', 'forja', bash('git add -A -- . ":(exclude).xi-0" && git commit -m "fix: fecha"'), PASA, { qa: QA_COMPLETO }],
   ['rastro: chica, un wip en Guardado sí lleva .xi-0', 'r4Chica', 'forja', bash('git add -A && git commit -m "wip: a medias"'), PASA, { limite: 90 }],
+  // --- Reglas 4: nadie hace commit encima del commit único (issues 32, 36, 50) ---
+  ['cerrado: DevOps no hace commit tras el commit único', 'r4Yunque', 'faro', bash('git add .xi-0/despliegue/verificacion.md && git commit -m "chore(despliegue): verificación"'), /ya tiene el commit único[^]*xi-0 lo archiva/, { rama: 'sin', enRama: true }],
+  ['cerrado: el líder de fase tampoco', 'r4Yunque', 'meridiano', bash('git commit -m "chore: veredicto"'), /ya tiene el commit único/, { rama: 'sin', enRama: true }],
+  ['cerrado: con -C desde otra carpeta', 'r4Yunque', 'meridiano', bash(`cd .. && git -C ${q(repo)} commit -m "x"`), /ya tiene el commit único/, { rama: 'sin', enRama: true }],
+  ['cerrado: ni un cherry-pick', 'r4Yunque', 'forja', bash('git cherry-pick abc123'), /ya tiene el commit único/, { rama: 'sin', enRama: true }],
+  ['cerrado: antes del commit único sí (la rama trae .xi-0)', 'r4Yunque', 'faro', bash('git commit -m "chore(despliegue): verificación"'), PASA, { rama: 'con', enRama: true }],
+  ['cerrado: xi-0 sí puede rehacerlo', 'r4Yunque', null, bash('git commit --amend -m "fix: x"'), PASA, { rama: 'sin', enRama: true }],
+  ['cerrado: otra rama no cuenta', 'r4Yunque', 'forja', bash('git commit -m "feat: x"'), PASA, { rama: 'sin' }],
+  ['cerrado: leer la rama sigue valiendo', 'r4Yunque', 'faro', bash('git log --oneline main..HEAD'), PASA, { rama: 'sin', enRama: true }],
+  ['cerrado: con reglas 3, como antes', 'r3Yunque', 'faro', bash('git commit -m "chore: x"'), PASA, { rama: 'sin', enRama: true }],
   ['rastro: chica reglas 3, git add -A como antes', 'chicaCopia', 'forja', bash('git add -A && git commit -m "fix: fecha"'), PASA, { qa: QA_COMPLETO }],
 ];
 
@@ -386,7 +396,7 @@ function correr(activa, quien, [herramienta, entrada], previo) {
     fs.writeFileSync(path.join(repo, f), 'x\n');
     git('add', '-f', f);
     git('commit', '-q', '-m', 'tarea');
-    git('checkout', '-q', 'main');
+    git('checkout', '-q', p.enRama ? 'tarea/t1' : 'main'); // enRama: el caso corre con la rama de la tarea en la copia
   }
   const activaOtro = path.join(otro, '.claude', 'xi-0', 'activa.json');
   if (p.otraActiva) fs.writeFileSync(activaOtro, JSON.stringify(p.otraActiva)); else fs.rmSync(activaOtro, { force: true });
@@ -404,6 +414,7 @@ function correr(activa, quien, [herramienta, entrada], previo) {
   const r = spawnSync(process.execPath, [guardian], { input: JSON.stringify(evento), encoding: 'utf8', env });
   if (p.config) fs.writeFileSync(archivoCfg, JSON.stringify(cfg));
   if (p.preparado) git('reset', '-q', '--', '.xi-0');
+  if (p.enRama) git('checkout', '-q', 'main');
   let motivo = null;
   try {
     const o = JSON.parse(r.stdout).hookSpecificOutput;
