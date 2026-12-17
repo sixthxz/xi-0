@@ -362,6 +362,14 @@ En una tarea real se cerró a QA y hubo que relanzarlo para un ajuste chico. El 
 
 - **Guardián:** `<equipo>-<n>`, `<fase>-<n>` y `<equipo>-ligero-<n>` cuentan como el mismo equipo para carpetas, comandos, mensajes (también como destinatario) y la cuenta de ligeros. Un nombre que no es de xi-0 sigue siendo desconocido aunque lleve número.
 
+## La instantánea del CI es el commit único (2026-12-17)
+
+En dos tareas grandes, `ci.js --comprobar` falló después del commit único aunque el código era el mismo (issues #40 y #42). La instantánea llevaba un archivo sin seguimiento que había generado el servidor de desarrollo, y el commit único no lo llevaba. Volver a correr el CI no servía (unos 10 min cada vez).
+
+- **`ci.js`:** la instantánea lleva lo que entrará en el commit único. En una mediana o grande, solo lo que tiene seguimiento (`git add -u`), con o sin commit. En una chica, todo (`git add -A`), como el commit único de quien construye. Sin `tamano` en `activa.json`, como antes.
+- **Avisos:** dice qué archivos sin seguimiento quedaron fuera (mediana) o dentro (chica). Si `--comprobar` no coincide, nombra los archivos que difieren.
+- `pruebas/ci.test.js`: 21 casos (6 nuevos).
+
 ## Lo que no se pudo implementar tal cual
 
 1. **Esfuerzo por tarea** (negociable): el esfuerzo viene fijo en el archivo de cada agente; la herramienta Agent no lo recibe al lanzar. xi-0 solo puede sugerir "esfuerzo bajo" en el prompt.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Verificación de una tarea de xi-0 en el CI del proyecto (GitHub Actions), sin correr la suite en local.
 //
-// Sube una instantánea del worktree de la tarea (lo que tiene, con o sin commit, menos .xi-0/) a una rama
+// Sube una instantánea del worktree de la tarea (lo que entrará en el commit único, menos .xi-0/) a una rama
 // desechable tarea/<id>-ci-<n>, espera la corrida del workflow configurado y deja el resultado en
 // <worktree>/.xi-0/ci/. La rama de la tarea no se toca: así el commit único del final no necesita push forzado.
 //
@@ -62,13 +62,22 @@ function gh(a) {
 }
 const dormir = (s) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, s * 1000);
 
+// La instantánea lleva lo mismo que llevará el commit único. En una chica, quien construye lo prepara con
+// git add -A (los archivos nuevos sin commit entran). En una mediana o grande, xi-0 lo hace con reset --soft:
+// solo entra lo que tiene seguimiento. Antes la instantánea llevaba también los archivos sin seguimiento (uno
+// generado por el servidor de desarrollo), --comprobar nunca coincidía y había que correr el CI otra vez
+// (issues 40 y 42). Sin tamaño en activa.json, como una chica (como antes).
+const conNuevos = !activa.tamano || activa.tamano === 'chica';
+const sueltos = () => git(['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', '--', '.', ':(exclude).xi-0']).split('\n').filter(Boolean);
+const lista = (xs) => xs.slice(0, 8).join(', ') + (xs.length > 8 ? ` y ${xs.length - 8} más` : '');
+
 // Árbol de lo que hay en el worktree (o solo en HEAD), sin .xi-0/, con un índice aparte: no toca el del worktree.
 function arbol(conCambios) {
   const indice = path.join(os.tmpdir(), `xi0-ci-${process.pid}-${Date.now()}.index`);
   const env = { env: { ...process.env, GIT_INDEX_FILE: indice } };
   try {
     git(['read-tree', 'HEAD'], env);
-    if (conCambios) git(['add', '-A', '--', '.', ':(exclude).xi-0'], env);
+    if (conCambios) git(['add', conNuevos ? '-A' : '-u', '--', '.', ':(exclude).xi-0'], env);
     git(['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', '.xi-0'], env);
     return git(['write-tree'], env);
   } finally { fs.rmSync(indice, { force: true }); }
@@ -135,7 +144,11 @@ if (bandera('--comprobar')) {
   if (!u) salir(1, 'No hay corrida de CI registrada (.xi-0/ci/ultimo.json).');
   const actual = arbol(false);
   if (u.resultado !== 'success') salir(1, `La última corrida (${u.n}) no está en verde: ${u.resultado || u.estado}.`);
-  if (actual !== u.arbol) salir(1, `El último commit (árbol ${actual}) no es lo que pasó en verde en la corrida ${u.n} (árbol ${u.arbol}). Corre el CI otra vez.`);
+  if (actual !== u.arbol) {
+    let difieren = [];
+    try { difieren = git(['-c', 'core.quotepath=false', 'diff', '--name-only', u.arbol, actual]).split('\n').filter(Boolean); } catch { /* el árbol viejo ya no está */ }
+    salir(1, `El último commit (árbol ${actual}) no es lo que pasó en verde en la corrida ${u.n} (árbol ${u.arbol})${difieren.length ? `. Difieren: ${lista(difieren)}` : ''}. Corre el CI otra vez.`);
+  }
   salir(0, `Verificado: el último commit es lo mismo que pasó en verde en ${u.url}.`);
 }
 
@@ -158,6 +171,10 @@ const n = Math.max(0, ...usados, ...locales) + 1;
 const rama = `${prefijo}${n}`;
 git(['push', remoto, `${commit}:refs/heads/${rama}`]);
 const c = { n, rama, commit, arbol: arbolActual, base, estado: 'subida', resultado: null };
+const s = sueltos();
+if (s.length) console.log(conNuevos
+  ? `Sin seguimiento, entran en la instantánea y en el commit único (git add -A): ${lista(s)}. Si alguno es generado, bórralo o va al .gitignore del proyecto.`
+  : `Sin seguimiento, fuera de la instantánea y del commit único: ${lista(s)}. Si alguno es parte de la tarea, que su equipo haga commit y corre el CI otra vez.`);
 if (bandera('--sin-esperar')) { guardar(c); salir(0, `Subida ${rama} (${commit}).`); }
 guardar(c);
 esperar(c, tope);
