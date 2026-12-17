@@ -312,6 +312,14 @@ const CASOS = [
   ['rastro: chica, sin .xi-0 pasa', 'r4Chica', 'forja', bash('git add -A -- . ":!.xi-0" && git commit -m "fix: fecha"'), PASA, { qa: QA_COMPLETO }],
   ['rastro: chica, con :(exclude) pasa', 'r4Chica', 'forja', bash('git add -A -- . ":(exclude).xi-0" && git commit -m "fix: fecha"'), PASA, { qa: QA_COMPLETO }],
   ['rastro: chica, un wip en Guardado sí lleva .xi-0', 'r4Chica', 'forja', bash('git add -A && git commit -m "wip: a medias"'), PASA, { limite: 90 }],
+  // --- Un equipo relanzado con sufijo ("argos-2") es el mismo equipo (issues 47, 48, 49) ---
+  ['sufijo: argos-2 escribe en sus carpetas', 'r4Yunque', 'argos-2', escribir(repo, '.xi-0', 'qa', 'resultado.md'), PASA],
+  ['sufijo: argos-2 sigue sin ser dueño de lo ajeno', 'r4Yunque', 'argos-2', escribir(repo, 'spa', 'src', 'app.ts'), /argos no es dueño/],
+  ['sufijo: argos-2 corre los comandos de argos', 'r4Yunque', 'argos-2', bash('npm test'), PASA],
+  ['sufijo: un ligero relanzado', 'r4Yunque', 'argos-ligero-3', escribir(repo, '.xi-0', 'qa', 'x.md'), PASA],
+  ['sufijo: la fase le escribe a argos-2', 'reglas2', 'meridiano', msg('argos-2', 'ajusta la prueba'), PASA],
+  ['sufijo: argos-2 reporta a su fase', 'reglas2', 'argos-2', msg('meridiano', 'listo'), PASA],
+  ['sufijo: un nombre ajeno con número sigue negado', 'r4Yunque', 'fulano-2', escribir(repo, '.xi-0', 'qa', 'x.md'), /"fulano-2" no pertenece/],
   // --- Reglas 4: nadie hace commit encima del commit único (issues 32, 36, 50) ---
   ['cerrado: DevOps no hace commit tras el commit único', 'r4Yunque', 'faro', bash('git add .xi-0/despliegue/verificacion.md && git commit -m "chore(despliegue): verificación"'), /ya tiene el commit único[^]*xi-0 lo archiva/, { rama: 'sin', enRama: true }],
   ['cerrado: el líder de fase tampoco', 'r4Yunque', 'meridiano', bash('git commit -m "chore: veredicto"'), /ya tiene el commit único/, { rama: 'sin', enRama: true }],
