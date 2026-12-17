@@ -350,7 +350,7 @@ Para que lo que falle en una tarea real no se pierda en la conversación: xi-0 l
 
 ## Nada encima del commit único (2026-12-17)
 
-En cuatro tareas reales (issues #32, #36, #50 y el punto 3 de #31) alguien hizo commit en la rama después del commit único. Las dos veces fue de `.xi-0/despliegue/` o de un veredicto: un líder de fase o DevOps. La rama volvió a traer `.xi-0/` y el guardián negó el PR. Hubo que deshacerlo a mano o publicar `<sha>:refs/heads/...` para esquivarlo.
+En cuatro tareas reales (issues #32, #36, #50 y el punto 3 de #31) alguien hizo commit en la rama después del commit único. Siempre fue un líder de fase o DevOps, con `.xi-0/despliegue/` o un veredicto. La rama volvió a traer `.xi-0/` y el guardián negó el PR. Hubo que deshacerlo a mano o publicar `<sha>:refs/heads/...` para esquivarlo.
 
 - **Guardián (reglas 4):** el commit único se reconoce sin que nadie lo marque. La rama de la tarea tiene commits sobre la base y ninguno trae `.xi-0/`: en una mediana el primero ("abrir tarea") lo trae, y en una chica no hay commits antes del único. Desde ahí, a todos menos a xi-0 les niega `git commit`, `merge`, `cherry-pick`, `revert`, `am` y `pull` en esa rama. Las ramas `tarea/<id>-<equipo>` y las tareas con reglas 2 o 3 no cambian.
 - **Habilidad:** xi-0 hace el commit único cuando Faro ya entregó su verificación y los equipos cerraron. Al terminar copia otra vez `.xi-0/` al historial, para que entre lo que se escribió después sin commit.
