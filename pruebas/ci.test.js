@@ -72,6 +72,28 @@ git(repo, 'commit', '-q', '-am', 'otro cambio');
 r = ci('--comprobar');
 caso('comprobar tras otro cambio no coincide', r.status === 1, r.stdout);
 
+r = ci('--comprobar');
+caso('comprobar dice qué archivos difieren', r.status === 1 && /Difieren: a\.txt/.test(r.stdout), r.stdout);
+
+// Mediana: la instantánea lleva lo que entrará en el commit único (solo lo que tiene seguimiento). Un archivo
+// generado sin seguimiento no entra, y --comprobar coincide después del commit (issues 40 y 42).
+fs.writeFileSync(path.join(repo, '.claude', 'xi-0', 'activa.json'), JSON.stringify({ tarea: 't1', reglas: 4, tamano: 'mediana', worktree_tarea: repo }));
+fs.writeFileSync(path.join(repo, 'generado.d.ts'), 'del servidor de desarrollo\n');
+fs.writeFileSync(path.join(repo, 'a.txt'), 'cuatro\n');
+r = ci('--sin-esperar');
+const refM = git(remoto, 'rev-parse', `refs/heads/${/tarea\/t1-ci-\d+/.exec(r.stdout)[0]}`);
+const archivosM = git(remoto, 'ls-tree', '-r', '--name-only', refM).split('\n');
+caso('mediana: el archivo sin seguimiento no entra', !archivosM.includes('generado.d.ts'), archivosM.join(','));
+caso('mediana: el cambio sin commit de un archivo con seguimiento sí', git(remoto, 'show', `${refM}:a.txt`) === 'cuatro', '');
+caso('mediana: avisa qué quedó fuera', /fuera de la instantánea[^\n]*generado\.d\.ts/.test(r.stdout), r.stdout);
+const uM = JSON.parse(fs.readFileSync(path.join(repo, '.xi-0', 'ci', 'ultimo.json'), 'utf8'));
+uM.resultado = 'success'; uM.url = 'https://ejemplo/run/2';
+fs.writeFileSync(path.join(repo, '.xi-0', 'ci', 'ultimo.json'), JSON.stringify(uM));
+git(repo, 'commit', '-q', '-am', 'fix: commit único');
+r = ci('--comprobar');
+caso('mediana: comprobar coincide con el archivo generado aún suelto', r.status === 0 && /Verificado/.test(r.stdout), r.stdout + r.stderr);
+fs.rmSync(path.join(repo, 'generado.d.ts'));
+
 r = ci('--limpiar');
 const quedan = git(remoto, 'for-each-ref', '--format=%(refname)', 'refs/heads/tarea/');
 caso('limpiar borra las ramas de CI', r.status === 0 && quedan === '', quedan);
