@@ -33,6 +33,8 @@ const ACTIVAS = {
   r4Chica: { tarea: 't1', reglas: 4, tamano: 'chica', fases: [], rama: 'tarea/t1', worktree_tarea: repo },
   revisar: { tarea: 't1', reglas: 4, tamano: 'chica', fases: [], modo: 'revisar', rama: 'tarea/t1', worktree_tarea: repo },
   r3Yunque: { tarea: 't1', reglas: 3, tamano: 'mediana', fases: ['yunque'], rama: 'tarea/t1', worktree_tarea: repo },
+  medianaAmbas: { tarea: 't1', reglas: 3, tamano: 'mediana', fases: ['yunque', 'meridiano'] },
+  r4Meridiano: { tarea: 't1', reglas: 4, tamano: 'mediana', fases: ['meridiano'], rama: 'tarea/t1', worktree_tarea: repo },
 };
 // Otro repo con xi-0 activado (ruta con espacio, como "Git Projects") y uno sin xi-0, para los comandos que actúan fuera.
 const otro = fs.mkdtempSync(path.join(os.tmpdir(), 'xi0 otro-'));
@@ -356,6 +358,21 @@ const CASOS = [
   ['bash-escribe: fuera de .xi-0 como antes', 'r4Yunque', 'forja', bash('npm run build > build.log 2>&1'), PASA],
   ['bash-escribe: a /dev/null', 'r4Yunque', 'argos', bash('npm test > /dev/null 2>&1'), PASA],
   ['bash-escribe: con reglas 3, como antes', 'r3Yunque', 'argos', bash('cat >> .xi-0/fallas/seg-001.md <<EOF\nnota\nEOF'), PASA],
+  // --- Coordinación (issues 25, 26, 28, 37, 43) ---
+  ['coord: un líder escribe a su ligero por id', 'r4Yunque', 'argos', msg('ae6ac933a1b163b7f', 'corrige la prueba 3'), PASA],
+  ['coord: a un nombre que no es id, no', 'r4Yunque', 'argos', msg('Cuenta atrás de cierres', 'hola'), /no tiene línea/],
+  ['coord: un ligero sigue sin mandar mensajes', 'r4Yunque', 'argos-ligero', msg('argos', 'listo'), /no envía mensajes/],
+  ['coord: sin Yunque, xi-0 encarga a Faro directo', 'medianaMeridiano', null, msg('faro', 'publica la rama'), PASA],
+  ['coord: sin Yunque, Faro avisa a xi-0 directo', 'medianaMeridiano', 'faro', msg('team-lead', 'listo para publicar'), PASA],
+  ['coord: con Yunque, Faro sigue por su fase', 'medianaAmbas', 'faro', msg('team-lead', 'listo'), /no tiene línea con xi-0/],
+  ['coord: sin Yunque, otro equipo sigue por su fase', 'medianaMeridiano', 'argos', msg('team-lead', 'listo'), /no tiene línea con xi-0/],
+  ['coord: sin Yunque, Faro escribe PR.md', 'r4Meridiano', 'faro', escribir(repo, '.xi-0', 'PR.md'), PASA],
+  ['coord: con Yunque, Faro no escribe PR.md', 'r4Yunque', 'faro', escribir(repo, '.xi-0', 'PR.md'), /faro no es dueño/],
+  ['coord: Back end escribe sus notas', 'r4Yunque', 'forja', escribir(repo, '.xi-0', 'forja', 'prueba-propuesta.mjs'), PASA],
+  ['coord: y su ligero también', 'r4Yunque', 'forja-ligero', escribir(repo, '.xi-0', 'forja', 'notas.md'), PASA],
+  ['coord: no en las notas de otro', 'r4Yunque', 'forja', escribir(repo, '.xi-0', 'prisma', 'notas.md'), /forja no es dueño/],
+  ['coord: notas con reglas 3, como antes', 'r3Yunque', 'forja', escribir(repo, '.xi-0', 'forja', 'notas.md'), /forja no es dueño/],
+  ['coord: resumen largo dice cuánto sobra', 'reglas2', 'meridiano', msg('team-lead', palabras(130)), /sobran 10[^]*15 palabras/],
   // --- Un equipo relanzado con sufijo ("argos-2") es el mismo equipo (issues 47, 48, 49) ---
   ['sufijo: argos-2 escribe en sus carpetas', 'r4Yunque', 'argos-2', escribir(repo, '.xi-0', 'qa', 'resultado.md'), PASA],
   ['sufijo: argos-2 sigue sin ser dueño de lo ajeno', 'r4Yunque', 'argos-2', escribir(repo, 'spa', 'src', 'app.ts'), /argos no es dueño/],

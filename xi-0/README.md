@@ -382,6 +382,17 @@ En las tareas del dashboard, el guardián negó 242 comandos con "no puede ejecu
 - **Agentes:** usan Edit/Write para cambiar archivos, no `sed -i`, `cp` ni `>`. `python`, `node -e` y `awk` no están en las listas por defecto. Y si un comando se niega, no prueban variantes (antes, de 3 a 9 intentos seguidos).
 - **Medido:** los 242 bloqueos reales del dashboard, pasados por el guardián instalado y por el nuevo con la config real (el comando es el que guarda el motivo, hasta 80 caracteres). 144 dejan de bloquearse. De los 95 que siguen, la mayoría deben seguir así: `sed -i`, `python` y `node -e`, `rm`, la suite que corre en el CI y `until`. El resto son listas del proyecto: los `curl` de QA y `node` para Égida. Unos 17 `$G …` no se pueden reproducir porque el registro no guarda la asignación; en uso real pasan.
 
+## Coordinación: tareas sin Yunque, ligeros y notas (2026-12-17)
+
+- **Sin Yunque, DevOps publica de punta a punta** (issues #25, #37 y el punto 2 de #31). La habilidad le pedía `.xi-0/PR.md` pero no era su carpeta, y xi-0 y Faro no podían escribirse aunque la publicación va en dos tiempos. Ahora Faro es dueño de `.xi-0/PR.md` cuando Yunque no está en `fases`, y Faro y xi-0 se escriben directo.
+- **Un líder le escribe a sus ligeros** (issue #43): a un destinatario con forma de id de agente (`a` + 16 hexadecimales). Solo conoce los ids de los ligeros que lanzó. Los ligeros siguen sin mandar mensajes.
+- **Las pruebas siguen siendo de QA** (issue #26). El diseño ya lo decía: Back end y Front end tienen "escribir pruebas" entre lo que no pueden hacer. La falla vino de un encargo de xi-0 que se las pidió a Forja. Lo que cambia:
+  - La habilidad dice que no se encargan pruebas a quien construye.
+  - Quien construye deja en su ficha cómo comprobar su cambio y, si propone una prueba, un borrador.
+  - Cada equipo tiene `.xi-0/<equipo>/` para notas y borradores (reglas 4).
+  - Se mantiene así porque una prueba escrita por quien no construyó es mejor evidencia. QA ya es el agente que más gasta en 8 de 11 tareas: si eso se vuelve un problema, la opción es que Argos integre el borrador de quien construyó en vez de escribirlo desde cero.
+- **Resumen de fase largo** (issue #28; de 3 a 7 negaciones por tarea, casi siempre por pocas palabras: 122, 124). El máximo sigue en 120. El agente de fase sabe que son unas 15 palabras por línea y que nombra rutas en vez de contarlas. El guardián dice cuántas sobran.
+
 ## Lo que no se pudo implementar tal cual
 
 1. **Esfuerzo por tarea** (negociable): el esfuerzo viene fijo en el archivo de cada agente; la herramienta Agent no lo recibe al lanzar. xi-0 solo puede sugerir "esfuerzo bajo" en el prompt.

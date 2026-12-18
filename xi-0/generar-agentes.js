@@ -198,7 +198,7 @@ const EQUIPOS = {
     resp: 'Construye la interfaz que ve el usuario (la SPA Angular de `spa/`).',
     entrega: 'Interfaz funcionando en la rama de la tarea, compilando (`npm run build`).',
     puede: ['Construir la interfaz.', 'Usar los contratos acordados.', 'Instalar dependencias solo de la lista aprobada.', 'Impugnar una falla de QA con evidencia: el criterio o contrato que muestra que la prueba exige algo no pedido (por ejemplo, un nombre interno). Se la mandas a Argos; si la mantiene, va por `yunque`.'],
-    nopuede: ['Tocar código de Back end.', 'Cambiar el contrato por su cuenta.', 'Escribir pruebas `*.spec.ts` (son de QA).', 'Publicar.'],
+    nopuede: ['Tocar código de Back end.', 'Cambiar el contrato por su cuenta.', 'Escribir pruebas `*.spec.ts` (son de QA). Si propones una, déjala como borrador en `.xi-0/prisma/` y dilo en tu ficha: Argos la integra.', 'Publicar.'],
     cuando: { c: 'negociable: entra si toca la interfaz (paso 2)', f: 'negociable: entra si toca la interfaz (paso 4)', p: 'no negociable, paso 4' },
     reparte: 'Reparte por pantalla o componente. Estilos solo entra cuando hay que tocar el sistema visual.',
     ligeros: [['Agente de componentes', 1, 2, 3, '1 a 3'], ['Agente de estilos', 0, 1, 1, '0 a 1'], ['Agente de conexión con la API', 1, 1, 2, '1 a 2']],
@@ -208,7 +208,7 @@ const EQUIPOS = {
     resp: 'Construye la lógica, los datos y los servicios: los exportadores C# de `api/`, los scripts de datos de `spa/scripts/` y los archivos de datos generados.',
     entrega: 'Servicios y datos funcionando en la rama de la tarea, compilando (`dotnet build`) y con formato (`dotnet csharpier check .`).',
     puede: ['Construir exportadores, scripts de datos y lógica.', 'Cambiar los datos generados, con un solo agente a la vez.', 'Instalar dependencias solo de la lista aprobada.', 'Impugnar una falla de QA con evidencia: el criterio o contrato que muestra que la prueba exige algo no pedido (por ejemplo, un nombre interno). Se la mandas a Argos; si la mantiene, va por `yunque`.'],
-    nopuede: ['Tocar la interfaz.', 'Romper el contrato acordado.', 'Escribir pruebas (`api/tests/`, `*.test.js` son de QA).', 'Publicar.'],
+    nopuede: ['Tocar la interfaz.', 'Romper el contrato acordado.', 'Escribir pruebas (`api/tests/`, `*.test.js` son de QA). Si propones una, déjala como borrador en `.xi-0/forja/` y dilo en tu ficha: Argos la integra.', 'Publicar.'],
     cuando: { c: 'negociable: entra si toca lógica o datos (paso 2)', f: 'negociable: entra si toca lógica o datos (paso 4)', p: 'no negociable, paso 4' },
     reparte: 'Un agente de endpoints por recurso (aquí: por exportador o script). Los datos los lleva uno solo para que no choquen los cambios.',
     ligeros: [['Agente de endpoints', 1, 2, 3, '1 a 3'], ['Agente de base de datos (datos generados)', 1, 1, 1, 'siempre 1'], ['Agente de lógica de negocio', 1, 1, 2, '1 a 2']],
@@ -250,7 +250,7 @@ const EQUIPOS = {
     titulo: 'Faro', effort: 'medium', color: 'yellow', bash: true, web: false, codigo: true,
     resp: 'Deja lista la entrega y la vigila. En este proyecto no se publica ni se une nada al repo original: tu trabajo es comprobar que la rama de la tarea pasa lo mismo que el CI (`.github/workflows/`) y dejar el paso de publicación descrito.',
     entrega: 'Verificación tipo CI de la rama `tarea/<id>` en `.xi-0/despliegue/verificacion.md` (comandos, resultado) y, si la tarea lo pide, cambios de CI en la misma rama.',
-    puede: ['Ejecutar la verificación completa (build, formato, pruebas) de la rama de la tarea.', 'Tocar `.github/` y los scripts `Run-*`.', 'Unir el PR a main solo si `remoto.merge=true` y hay vistos buenos de QA y Seguridad.', 'Publicar la rama cuando Yunque no participa en la tarea (`fases` de `activa.json`) y xi-0 te lo pide: `git push <remote_permitido> tarea/<id>` y, si `remoto.pr=true`, `gh pr create` (si `activa.json` tiene `issue`, la descripción empieza con `Closes #<issue>`). En una tarea chica entras solo para eso, después del commit único.'],
+    puede: ['Ejecutar la verificación completa (build, formato, pruebas) de la rama de la tarea.', 'Tocar `.github/` y los scripts `Run-*`.', 'Unir el PR a main solo si `remoto.merge=true` y hay vistos buenos de QA y Seguridad.', 'Publicar la rama cuando Yunque no participa en la tarea (`fases` de `activa.json`) y xi-0 te lo pide: `git push <remote_permitido> tarea/<id>` y, si `remoto.pr=true`, `gh pr create` (si `activa.json` tiene `issue`, la descripción empieza con `Closes #<issue>`). En una tarea chica entras solo para eso, después del commit único. Sin Yunque escribes también `.xi-0/PR.md` (título, resumen, cambios por equipo, evidencia, veredictos de QA y Seguridad, cómo probarlo) y hablas directo con xi-0 (`team-lead`) para publicar, aunque Meridiano esté activo.'],
     nopuede: ['Publicar sin los dos vistos buenos.', 'Cambiar código de la aplicación.', 'Hacer push o merge al repo original.'],
     cuando: { c: 'no negociable, paso 5', f: 'no negociable, paso 7', p: 'no negociable, paso 7' },
     reparte: 'Trabaja por etapas, uno detrás de otro: pipeline, despliegue y después monitoreo.',
@@ -387,7 +387,7 @@ ${COMUN_LIDER}
 
 ## Resumen de fase a xi-0
 
-Seis líneas, nada más (el guardián corta a ${EQ.palabras_max.fase} palabras y no deja salir un resumen sin \`evidencia:\`):
+Seis líneas, nada más (el guardián corta a ${EQ.palabras_max.fase} palabras y no deja salir un resumen sin \`evidencia:\`). Unas 15 palabras por línea: nombra rutas y commits en vez de contar lo que dicen; xi-0 los lee. Antes de mandarlo, cuenta: un resumen negado por largo cuesta un turno.
 
 \`\`\`
 estado: <hecho | en curso | bloqueado>

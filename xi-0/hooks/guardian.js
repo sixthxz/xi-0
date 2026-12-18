@@ -702,15 +702,21 @@ function reglaEscriturasBash(cfg, quien, comando, raiz, activa, cwd) {
       const wt = raizWorktree(abs);
       if (!wt || raizPrincipal(wt) !== raiz) continue;
       const rel = abs.slice(wt.length + 1);
-      if (!rel.startsWith('.xi-0/') || puedeEscribir(cfg, quien, rel, true)) continue;
+      if (!rel.startsWith('.xi-0/') || puedeEscribir(cfg, quien, rel, true, activa)) continue;
       negar(`${quien.equipo} no es dueño de "${rel}" y no puede escribirlo tampoco desde Bash ("${p.join(' ').slice(0, 60)}"). Si es de otro equipo, pídeselo por tu líder de fase; si es tuyo, usa tus carpetas.`);
     }
   });
 }
 // Si un equipo es dueño de una ruta relativa al worktree. Su relevo siempre es suyo; desde Bash también el log
 // de su corrida en .xi-0/relevo/<equipo>…, que es donde lo pide la regla de esperas.
-function puedeEscribir(cfg, quien, rel, desdeBash) {
+function puedeEscribir(cfg, quien, rel, desdeBash, activa) {
   if (quien.rol === 'equipo' && rel === `.xi-0/relevo/${quien.equipo}.md`) return true;
+  // Reglas 4: cada equipo tiene .xi-0/<equipo>/ para sus notas y borradores (una prueba que propone a QA, por
+  // ejemplo). Antes no había dónde y Back end dejó las suyas fuera del repo (issue 26).
+  if (reglasRastro(activa) && ['equipo', 'ligero'].includes(quien.rol) && rel.startsWith(`.xi-0/${quien.equipo}/`)) return true;
+  // Sin Yunque, DevOps publica y escribe la descripción del PR (issue 37).
+  if (rel === '.xi-0/PR.md' && quien.rol === 'equipo' && quien.equipo === 'faro' && Number((activa || {}).reglas) >= 3
+    && Array.isArray(activa.fases) && !activa.fases.includes('yunque')) return true;
   if (desdeBash && ['equipo', 'ligero'].includes(quien.rol) && rel.startsWith(`.xi-0/relevo/${quien.equipo}`)) return true;
   const reglas = (cfg.carpetas || {})[quien.equipo] || { incluye: [] };
   const incluye = Array.isArray(reglas) ? reglas : reglas.incluye;
@@ -728,7 +734,7 @@ function reglaCarpetas(cfg, quien, archivo, raiz, activa) {
   // Revisar una rama que ya existe (/xi-0-revisar): nadie cambia el código revisado, solo se escribe en .xi-0/.
   if ((activa || {}).modo === 'revisar' && quien.rol !== 'xi-0' && !rel.startsWith('.xi-0/'))
     negar(`Esta tarea revisa una rama que ya existe: no se cambia "${rel}". Escribe solo en .xi-0/; lo que falte o esté mal va como falla (una prueba que falta es clase "cobertura").`);
-  if (!puedeEscribir(cfg, quien, rel, false)) {
+  if (!puedeEscribir(cfg, quien, rel, false, activa)) {
     const reglas = (cfg.carpetas || {})[quien.equipo] || { incluye: [] };
     const incluye = Array.isArray(reglas) ? reglas : reglas.incluye;
     const excluye = Array.isArray(reglas) ? [] : reglas.excluye || [];
@@ -782,8 +788,12 @@ function reglaMensaje(quien, entrada, v2, activa) {
   // Sin reglas 3, o sin lista de fases, todas las fases cuentan como activas (como antes).
   const faseActiva = (f) => !v3 || !Array.isArray(activa.fases) || activa.fases.includes(f);
 
+  // Sin Yunque (reglas 3), DevOps publica y xi-0 le encarga cada tiempo de la publicación: van directo, en los
+  // dos sentidos, aunque Meridiano esté activo (issue 25).
+  const publicaDirecto = v3 && Array.isArray(activa.fases) && !activa.fases.includes('yunque');
   if (quien.rol === 'xi-0') {
     if (!LIDERES_FASE.includes(destino) && !EQUIPOS.includes(destino)) return;
+    if (publicaDirecto && destino === 'faro') return;
     if (EQUIPOS.includes(destino) && faseActiva(EQ.equipos[destino].fase) && !/^\s*(cierra|apaga|shutdown|para)\b/i.test(msg))
       negar(`xi-0 no da órdenes a ${destino} saltándose a su líder de fase (${EQ.equipos[destino].fase}).`);
     return;
@@ -791,16 +801,19 @@ function reglaMensaje(quien, entrada, v2, activa) {
   if (quien.rol === 'fase') {
     const permitidos = ['xi-0', ...LIDERES_FASE, ...EQ.fases[quien.equipo].equipos];
     if (!permitidos.includes(destino)) negar(`${quien.equipo} no tiene línea con ${destino}. Solo con xi-0, los otros líderes de fase y sus equipos.`);
-    if (destino === 'xi-0' && palabras > EQ.palabras_max.fase) negar(`Resumen de fase demasiado largo (${palabras} palabras, máximo ${EQ.palabras_max.fase}). Seis líneas: estado, entregables, bloqueos, riesgos, decisiones para xi-0 y evidencia. El detalle va en archivos.`);
+    if (destino === 'xi-0' && palabras > EQ.palabras_max.fase) negar(`Resumen de fase demasiado largo (${palabras} palabras, máximo ${EQ.palabras_max.fase}: sobran ${palabras - EQ.palabras_max.fase}). Seis líneas: estado, entregables, bloqueos, riesgos, decisiones para xi-0 y evidencia, de unas 15 palabras cada una. Quita explicaciones y deja rutas o commits: el detalle ya está en los archivos de tus equipos.`);
     if (v2 && destino === 'xi-0' && campo(msg, 'estado') !== null && !campo(msg, 'evidencia')) negar('Resumen de fase sin la línea "evidencia:" (la de tu fase: dónde está y qué huecos quedan, o "sin huecos").');
     return;
   }
   if (quien.rol === 'equipo') {
     const fase = EQ.equipos[quien.equipo].fase;
     const conLinea = EQ.lineas.some(([a, b]) => (a === quien.equipo && b === destino) || (b === quien.equipo && a === destino));
-    const directo = destino === 'xi-0' && !faseActiva(fase);
+    const directo = destino === 'xi-0' && (!faseActiva(fase) || (publicaDirecto && quien.equipo === 'faro'));
+    // Sus propios ligeros: el líder recibe el id (a + 16 hexadecimales) al lanzarlos y es el único que lo conoce.
+    // Antes se negaba y el ligero terminaba sin recibir la corrección (issue 43).
+    const aSuLigero = /^a[0-9a-f]{16}$/.test(destino);
     if (destino === fase && !faseActiva(fase)) negar(`${fase} no está activo en esta tarea. Repórtale a xi-0.`);
-    if (destino !== fase && !conLinea && !directo) negar(`${quien.equipo} no tiene línea con ${destino}. Pásalo por ${fase}.`);
+    if (destino !== fase && !conLinea && !directo && !aSuLigero) negar(`${quien.equipo} no tiene línea con ${destino}. Pásalo por ${fase}.`);
     const max = directo ? (EQ.palabras_max.directo || 250) : EQ.palabras_max.equipo;
     if (palabras > max) negar(`Ficha demasiado larga (${palabras} palabras, máximo ${max}). El mensaje solo apunta: entrega, dónde, decisiones, pendiente, necesitas.`);
     return;
