@@ -34,7 +34,9 @@
     "_nota": "Opcional, solo si el proyecto tiene interfaz web. Pide npm install en ~/.claude/xi-0/qa-visual. Sin esta clave no hay capturas y QA escribe \"visual: no aplica\". Si el proyecto ya tiene su propio recorrido con navegador, descríbelo en propio (texto: comandos y dónde deja las capturas) y QA lo sigue en vez de recorrido.js.",
     "url_publicada": null,
     "build": "npm run build",
-    "dist": "spa/dist/mi-app/browser"
+    "dist": "spa/dist/mi-app/browser",
+    "servidor": null,
+    "_nota_servidor": "Si la QA visual necesita el servidor de desarrollo: { \"comando\": \"npm run dev -- --port 3100\", \"url\": \"http://localhost:3100\", \"espera_s\": 120 }. Los agentes lo levantan con node ~/.claude/xi-0/con-servidor.js -- <comando de captura>, en primer plano: nadie lo deja en segundo plano."
   },
   "no_leer": [
     "spa/src/data/**"

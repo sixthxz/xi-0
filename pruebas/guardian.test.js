@@ -376,6 +376,10 @@ const CASOS = [
   // --- Sonda de la habilidad: con el guardián activo, el push a un remoto que no existe se niega siempre ---
   ['sonda: sin tarea', 'ninguna', null, bash('git -C . push --dry-run xi0-sonda tarea/sonda'), /Solo se permite push al remoto/],
   ['sonda: con push desactivado', 'ninguna', null, bash('git push --dry-run xi0-sonda tarea/sonda'), /desactivado/, { config: (c) => { c.remoto.push = false; } }],
+  // --- QA visual con el servidor de la config (issue 46) ---
+  ['servidor: QA corre su captura con el servidor', 'r4Yunque', 'argos', bash('node ~/.claude/xi-0/con-servidor.js -- node --test spa/scripts/visual.test.js', { timeout: 600000 }), PASA],
+  ['servidor: lo de adentro se revisa', 'r4Yunque', 'argos', bash('node ~/.claude/xi-0/con-servidor.js -- rm -rf spa'), /no puede ejecutar "rm -rf spa"/],
+  ['servidor: en segundo plano sigue negado', 'r4Yunque', 'argos', bash('npm run dev', { run_in_background: true }), /No uses segundo plano/],
   // --- Un equipo relanzado con sufijo ("argos-2") es el mismo equipo (issues 47, 48, 49) ---
   ['sufijo: argos-2 escribe en sus carpetas', 'r4Yunque', 'argos-2', escribir(repo, '.xi-0', 'qa', 'resultado.md'), PASA],
   ['sufijo: argos-2 sigue sin ser dueño de lo ajeno', 'r4Yunque', 'argos-2', escribir(repo, 'spa', 'src', 'app.ts'), /argos no es dueño/],

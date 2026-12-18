@@ -57,8 +57,19 @@ const principal = path.dirname(comun);
 const real = (p) => { try { return fs.realpathSync.native(p).toLowerCase(); } catch { return path.resolve(p).toLowerCase(); } };
 if (real(principal) === real(wt)) { console.log('Es el repo principal: no hay nada que enlazar.'); process.exit(0); }
 
+// Next (16 en adelante) compila con Turbopack, que no acepta un node_modules enlazado fuera del proyecto
+// ("Symlink node_modules is invalid"): build y dev fallaban en el worktree y QA tuvo que usar --webpack
+// (issues 41 y 44). Esos paquetes no se enlazan: se instalan en el worktree desde el caché local, que con pnpm
+// usa enlaces duros a su almacén y tarda poco.
+const usaNext = (dir) => { try { const p = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); return Boolean({ ...p.dependencies, ...p.devDependencies }.next); } catch { return false; } };
+function instalacion(dir) {
+  if (fs.existsSync(path.join(dir, 'pnpm-lock.yaml'))) return 'pnpm install --frozen-lockfile --prefer-offline';
+  if (fs.existsSync(path.join(dir, 'yarn.lock'))) return 'yarn install --frozen-lockfile --prefer-offline';
+  return 'npm ci --prefer-offline';
+}
 const enlazados = [];
 const distintos = [];
+const instalar = [];
 for (const rel of paquetes(wt)) {
   const aqui = path.join(wt, rel);
   const alla = path.join(principal, rel);
@@ -68,6 +79,7 @@ for (const rel of paquetes(wt)) {
   if (esEnlace(nm)) { enlazados.push(`${nombre} (ya estaba)`); continue; }
   if (fs.existsSync(nm)) continue; // ya tiene sus dependencias instaladas
   if (!fs.existsSync(destino)) { distintos.push(`${nombre}: el repo principal no tiene node_modules ahí`); continue; }
+  if (usaNext(aqui)) { instalar.push(`${nombre}: usa Next (Turbopack no acepta node_modules enlazado). Instala aquí: cd "${aqui}" && ${instalacion(aqui)}`); continue; }
   const cambia = ['package.json', ...LOCKS].filter((f) => !iguales(leer(path.join(aqui, f)), leer(path.join(alla, f))));
   if (cambia.length) { distintos.push(`${nombre}: cambia ${cambia.join(', ')} respecto del repo principal`); continue; }
   fs.symlinkSync(destino, nm, process.platform === 'win32' ? 'junction' : 'dir');
@@ -79,6 +91,7 @@ const informe = [
   '',
   `enlazado: ${enlazados.length ? enlazados.join(', ') : 'nada'}`,
   `sin enlazar: ${distintos.length ? distintos.join(' · ') : 'nada'}`,
+  `instalar aquí: ${instalar.length ? instalar.join(' · ') : 'nada'}`,
   '',
   'Con node_modules enlazado nadie instala dependencias aquí (el guardián lo niega): escribiría en el del repo principal.',
   'Antes de borrar este worktree: node ~/.claude/xi-0/enlazar.js <worktree> --quitar. git worktree remove borra el original a través del enlace.',

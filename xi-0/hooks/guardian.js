@@ -440,6 +440,9 @@ function sinEnvoltorio(s) {
     s = s.replace(/^(do|then|else|elif|if|\{|\()\s*/, (m, k) => (/^[({]$/.test(k) || /\s$/.test(m) ? '' : m))
       .replace(/^((time(\s+-p)?|nohup|timeout\s+\d+[smh]?)\s+)+/, '')
       .replace(/^xargs(?:\s+-(?:[IL]\s*\S+|\S+))*\s+/, '')
+      // con-servidor.js levanta el servidor de la config (que solo cambia la sesión principal) y corre lo que va
+      // después de --: eso es lo que se revisa contra la lista del equipo.
+      .replace(/^node\s+\S*con-servidor\.js\s+--\s+/, '')
       .replace(/^git\s+((?:-c\s+(?:safe\.directory|core\.quotepath|color\.ui|core\.pager)=\S*|-C\s+\S+|--no-pager)\s+)+/, 'git ')
       .replace(/\s*\}$/, '')
       // El cierre de una subshell abierta en otra pieza: "(a && b) > log" deja "b) > log".
