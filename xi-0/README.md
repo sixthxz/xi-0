@@ -404,6 +404,18 @@ El issue #45 decía que `metricas.js` contaba 0 compañeros. La causa era más s
   - Compara las horas como fechas. `inicio` puede venir con zona (`-06:00`) y el registro va en UTC; como texto, se contaban eventos de antes de la tarea.
 - `pruebas/metricas.test.js`: 15 casos (2 nuevos). En `pruebas/guardian.test.js` se agregan los dos casos de la sonda.
 
+## Next en el worktree y servidor para la QA visual (2026-12-17)
+
+- **Turbopack no acepta un `node_modules` enlazado** fuera del proyecto ("Symlink node_modules is invalid"). En el dashboard, `pnpm build` y `pnpm dev` fallaban en el worktree y QA tuvo que usar `--webpack` (issues #41, #44 y el punto 4 de #31).
+  - `enlazar.js` ya no enlaza un paquete que tiene `next` entre sus dependencias.
+  - En `dependencias.md` deja el comando para instalarlo desde el caché local: `pnpm install --frozen-lockfile --prefer-offline` (o el de npm o yarn). Con pnpm usa enlaces duros a su almacén y tarda poco.
+  - xi-0 lo corre antes de lanzar a nadie.
+- **La QA visual necesita el servidor de desarrollo vivo** mientras captura, pero con reglas 4 un compañero no usa segundo plano. La instrucción del proyecto pedía justo eso, y QA tuvo que escribir su propio script (issue #46).
+  - `xi-0/con-servidor.js` levanta el servidor de `qa_visual.servidor` en la config, espera a que responda, corre el comando y lo apaga. Todo va en una llamada en primer plano.
+  - El servidor sale de la config, que solo cambia la sesión principal. El guardián revisa lo que va después de `--` contra la lista del equipo.
+  - `pruebas/con-servidor.test.js`: 10 casos con un servidor HTTP de verdad.
+- **Queda de #44:** el Chromium de Playwright que QA no puede instalar y el inicio de sesión para capturar el estado actual. Son de la instalación (`npm install` en `~/.claude/xi-0/qa-visual`) y del recorrido de cada proyecto.
+
 ## Lo que no se pudo implementar tal cual
 
 1. **Esfuerzo por tarea** (negociable): el esfuerzo viene fijo en el archivo de cada agente; la herramienta Agent no lo recibe al lanzar. xi-0 solo puede sugerir "esfuerzo bajo" en el prompt.

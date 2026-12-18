@@ -21,9 +21,9 @@ const esEnlace = (p) => { try { return fs.lstatSync(p).isSymbolicLink(); } catch
 execFileSync('git', ['init', '-q', '-b', 'main', repo]);
 git('config', 'core.autocrlf', 'false');
 escribir(path.join(repo, '.gitignore'), 'node_modules/\n');
-// Raíz y un paquete "spa" con sus propias dependencias.
-for (const d of ['', 'spa']) {
-  escribir(path.join(repo, d, 'package.json'), `{"name":"p${d}","version":"1.0.0"}\n`);
+// Raíz, un paquete "spa" con sus propias dependencias y uno "web" con Next (Turbopack no acepta el enlace).
+for (const d of ['', 'spa', 'web']) {
+  escribir(path.join(repo, d, 'package.json'), d === 'web' ? '{"name":"pweb","version":"1.0.0","dependencies":{"next":"16.1.4"}}\n' : `{"name":"p${d}","version":"1.0.0"}\n`);
   escribir(path.join(repo, d, 'pnpm-lock.yaml'), `lockfileVersion: '9.0'\n# ${d || 'raiz'}\n`);
   escribir(path.join(repo, d, 'node_modules', 'dep', 'index.js'), `module.exports = '${d || 'raiz'}';\n`);
 }
@@ -41,6 +41,8 @@ let r = correr(wt);
 caso('termina bien', r.status === 0, r.stderr);
 caso('enlaza la raíz (package.json y lockfile iguales)', esEnlace(path.join(wt, 'node_modules')), r.stdout);
 caso('no enlaza spa (cambió el lockfile)', !esEnlace(path.join(wt, 'spa', 'node_modules')) && /spa: cambia pnpm-lock\.yaml/.test(r.stdout), r.stdout);
+caso('no enlaza un paquete con Next (issues 41 y 44)', !esEnlace(path.join(wt, 'web', 'node_modules')), r.stdout);
+caso('dice cómo instalarlo desde el caché', /instalar aquí: web: usa Next[^\n]*pnpm install --frozen-lockfile --prefer-offline/.test(r.stdout), r.stdout);
 caso('el worktree resuelve los paquetes del repo principal', require(path.join(wt, 'node_modules', 'dep')) === 'raiz');
 caso('deja el informe en .xi-0/dependencias.md', /enlazado: \(raíz\)/.test(fs.readFileSync(path.join(wt, '.xi-0', 'dependencias.md'), 'utf8')));
 r = correr(wt);

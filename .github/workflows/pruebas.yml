@@ -32,3 +32,5 @@ jobs:
         run: node pruebas/metricas.test.js
       - name: Issues de fallas (reportar.js)
         run: node pruebas/reportar.test.js
+      - name: Servidor para la QA visual (con-servidor.js)
+        run: node pruebas/con-servidor.test.js

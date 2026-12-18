@@ -91,7 +91,7 @@ En una tarea chica la ruta es `[[<forja o prisma>], ["argos"]]`, más `["faro"]`
    git worktree add <worktrees>/<id> -b tarea/<id> <rama_base>
    node ~/.claude/xi-0/enlazar.js "<worktrees>/<id>"
    ```
-   `enlazar.js` enlaza el `node_modules` de cada paquete al del repo principal cuando `package.json` y el lockfile son iguales, así nadie instala dependencias en el worktree. Lo que no enlaza (la tarea cambia dependencias) lo dice en `.xi-0/dependencias.md`. **Nunca** borres un worktree enlazado con `git worktree remove`: borra el `node_modules` del repo principal a través del enlace (el guardián lo niega).
+   `enlazar.js` enlaza el `node_modules` de cada paquete al del repo principal cuando `package.json` y el lockfile son iguales, así nadie instala dependencias en el worktree. Lo que no enlaza (la tarea cambia dependencias) lo dice en `.xi-0/dependencias.md`. Un paquete con Next no se enlaza nunca, porque Turbopack no acepta el enlace: si el informe trae `instalar aquí`, corre tú ese comando antes de lanzar a nadie (instala desde el caché local; con pnpm tarda poco). **Nunca** borres un worktree enlazado con `git worktree remove`: borra el `node_modules` del repo principal a través del enlace (el guardián lo niega).
 4. Escribe `.claude/xi-0/activa.json` en el repo principal (a partir de aquí el guardián aplica todas las reglas; `"reglas": 4` activa las de evidencia, tamaño, relevo y `.xi-0/` fuera de lo que se entrega). `fases` son los líderes de fase que participan: `[]` en una chica:
    ```json
    { "tarea": "<id>", "tipo": "<tipo>", "reglas": 4, "tamano": "<chica | mediana | grande>", "fases": ["yunque", "meridiano"],
