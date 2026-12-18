@@ -405,9 +405,15 @@ function limpiar(comando) {
 
 // Parte un comando en piezas simples: separa && || ; | y saltos de línea, quita cd y variables iniciales.
 // Un comando que mete otro dentro (bash -c, sh -c, eval, powershell -c) se revisa también por dentro.
+// $( ), <( ) y >( ) sin anidar: lo de adentro se revisa como un comando más. Se buscan en el texto crudo,
+// porque limpiar() vacía las comillas y "$(rm x)" entre comillas dobles también se ejecuta.
+const SUSTITUCION = /[$<>]\(([^()]*)\)/g;
+const sinSustituciones = (s) => s.replace(SUSTITUCION, 'X');
+const ejecutaAlgo = (s) => /[<>$]\(|`/.test(sinSustituciones(s));
 function segmentos(comando) {
   const internos = [];
   for (const m of comando.matchAll(/\b(?:bash|sh|eval|powershell|pwsh)(?:\s+-\w+)*\s+(['"])([\s\S]*?)\1/g)) internos.push(...segmentos(m[2]));
+  for (const m of comando.matchAll(SUSTITUCION)) if (m[1].trim()) internos.push(...segmentos(m[1]));
   return limpiar(comando).split(/&&|\|\||;|\||\n/).map((s) => s.trim())
     .map((s) => s.replace(/^(\w+=("[^"]*"|'[^']*'|\S+)\s+)+/, ''))
     .map((s) => s.replace(/^(GIT_CONFIG_\w+=\S+\s+)+/, ''))
@@ -416,8 +422,55 @@ function segmentos(comando) {
     .map((s) => s.replace(/\s*(?:\d*>&\d+|&>>?\s*\/dev\/null|\d*>>?\s*\/dev\/null)(?=\s|$)/g, '').trim())
     // Una asignación sola (F="ruta") no ejecuta nada. Con $( ) dentro no entra aquí y se sigue revisando.
     .filter((s) => !/^\w+=(""|''|[^\s$`()]*)$/.test(s))
-    .filter((s) => s && !/^cd\s/.test(s) && !/^(echo|true|exit)\b/.test(s))
+    .map(sinEnvoltorio)
+    .filter((s) => s && !/^cd\s/.test(s) && !/^(echo|true|exit|do|done|then|else|fi|\{|\})$/.test(s) && !/^(echo|true|exit)\s/.test(s))
+    // "for x in a b c" solo arma la lista; lo que corre va en "do ...". Con $( ) o comillas invertidas la lista
+    // ejecuta algo y se sigue revisando.
+    .filter((s) => !(/^for\s+\w+\s+in(\s|$)/.test(s) && !ejecutaAlgo(s)))
     .concat(internos);
+}
+// Lo que rodea a un comando sin cambiar lo que hace: palabras de control (do, then, else, if, { ), xargs y las
+// opciones de git que solo cambian cómo lee (-c safe.directory=…, --no-pager). En tareas reales, un for que corría
+// pruebas permitidas, o un git diff con safe.directory, se negaban por cómo estaban escritos (issues 26, 30, 38).
+// while y until no se quitan: esperar con un bucle sigue negado (ver reglaEsperas).
+function sinEnvoltorio(s) {
+  let antes;
+  do {
+    antes = s;
+    s = s.replace(/^(do|then|else|elif|if|\{|\()\s*/, (m, k) => (/^[({]$/.test(k) || /\s$/.test(m) ? '' : m))
+      .replace(/^((time(\s+-p)?|nohup|timeout\s+\d+[smh]?)\s+)+/, '')
+      .replace(/^xargs(?:\s+-(?:[IL]\s*\S+|\S+))*\s+/, '')
+      .replace(/^git\s+((?:-c\s+(?:safe\.directory|core\.quotepath|color\.ui|core\.pager)=\S*|-C\s+\S+|--no-pager)\s+)+/, 'git ')
+      .replace(/\s*\}$/, '')
+      // El cierre de una subshell abierta en otra pieza: "(a && b) > log" deja "b) > log".
+      .replace(/\)(?=\s|$)/, (m) => ((s.match(/\)/g) || []).length > (s.match(/\(/g) || []).length ? '' : m))
+      .trim();
+  } while (s !== antes);
+  return s;
+}
+// Lecturas que ningún equipo necesita pedir (reglas 4): no escriben archivos ni ejecutan otro programa.
+// Antes cada una costaba un turno negado (sort, pwd, file, readlink, node --version; issues 27, 30, 35).
+function esLecturaSuelta(s) {
+  if (ejecutaAlgo(s)) return false; // comillas invertidas o una sustitución anidada: no se puede leer
+  const p = s.split(/\s+/);
+  const args = p.slice(1).filter((x) => !x.startsWith('-'));
+  if (/^(pwd|file|readlink|realpath|basename|dirname|which|stat|du|diff|cmp|comm|nl|tac|rev|tr|column|cut|wc|date|ls|cat|head|grep|rg|mkdir|test|\[|tasklist|od|paste|seq)$/.test(p[0])) return true;
+  if (p[0] === 'tail') return !p.some((x) => /^(-f|-F|--follow)/.test(x)); // seguir un archivo es esperar
+  if (p[0] === 'find') return !p.some((x) => /^-(exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)$/.test(x));
+  if (p[0] === 'sed') return p[1] === '-n' && !p.some((x) => /^(-i|--in-place)/.test(x) || /^-[a-zA-Z]*i/.test(x));
+  if (/^(node|npm|pnpm|npx|git|python3?)$/.test(p[0]) && p.length === 2 && /^(-v|-V|--version)$/.test(p[1])) return true;
+  if (p[0] === 'sort') return !p.some((x) => /^(-o|--output)/.test(x));
+  if (p[0] === 'uniq') return args.length <= 1; // con dos archivos, uniq escribe el segundo
+  return p.length === 2 && p[1] === '--version';
+}
+// Un comando guardado en una variable del mismo comando (G="git -c safe.directory=* -C ."; $G log) se revisa con
+// su valor; antes se negaba "$G log" (issue 30, 9 veces en una tarea). Una variable que no se asignó ahí queda tal
+// cual y se juzga como está.
+function sustituirVariables(comando) {
+  const valores = {};
+  const asignacion = /(?:^|[;&|\n(]\s*|\bexport\s+)(\w+)=(?:"([^"]*)"|'([^']*)'|([^\s;&|"'`$()]*))(?=[\s;&|)]|$)/g;
+  for (const m of comando.matchAll(asignacion)) valores[m[1]] = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4];
+  return comando.replace(/\$(?:(\w+)|\{(\w+)\})/g, (todo, a, b) => (valores[a || b] !== undefined ? valores[a || b] : todo));
 }
 
 // La caché de compañeros y ligeros vence a los 5 min: una llamada que espera más hace que el turno
@@ -454,7 +507,7 @@ function reglaEsperas(quien, ti, activa, raices) {
   for (const m of cmd.matchAll(/Start-Sleep\s+(?:-s(?:econds)?\s+)?(\d+)/gi)) seg.push(+m[1]);
   for (const m of cmd.matchAll(/Start-Sleep\s+-m(?:illiseconds)?\s+(\d+)/gi)) seg.push(+m[1] / 1000);
   for (const m of cmd.matchAll(/\btimeout\s+\/t\s+(\d+)/gi)) seg.push(+m[1]);
-  if (!seg.length && !/Wait-Process|\btail\s+-f\b|Get-Content\b[^|;]*-Wait/i.test(cmd)) return;
+  if (!seg.length && !/Wait-Process|\btail\s+-f\b|Get-Content\b[^|;]*-Wait|\bgh\s+(pr\s+checks\b[^|;&]*--watch|run\s+watch)\b/i.test(cmd)) return;
   const tope = Number(ti.timeout) || 120000;
   if (Math.max(0, ...seg) > ESPERA_MAX_S || tope > (ESPERA_MAX_S + 30) * 1000) {
     const forma = Number((activa || {}).reglas) >= 4
@@ -473,13 +526,15 @@ function reglaComandos(cfg, quien, comando, raizTarea, activa) {
   // Sin Yunque activo (reglas 3), Faro abre el PR; reglaRemotos ya validó repo y remoto.
   const sinYunque = Number((activa || {}).reglas) >= 3 && Array.isArray(activa.fases) && !activa.fases.includes('yunque');
   if (sinYunque && quien.rol === 'equipo' && quien.equipo === 'faro') permitidos = [...permitidos, 'gh pr create'];
-  for (const s of segmentos(comando)) {
+  // Reglas 4: DevOps verifica el PR leyendo sus checks (issue 39). Solo lectura; --watch cuenta como espera.
+  if (Number((activa || {}).reglas) >= 4 && quien.equipo === 'faro') permitidos = [...permitidos, 'gh pr checks', 'gh pr view', 'gh run list', 'gh run view'];
+  for (const s of segmentos(sustituirVariables(comando))) {
     // Cada permitido es un prefijo ("npm ci") o una regex con "re:" ("re:^node\\s+\\S*recorrido\\.js\\b").
     const vale = (p) => (p.startsWith('re:') ? new RegExp(p.slice(3)).test(s) : s === p || s.startsWith(p + ' '));
     const corta = /^sleep\s+(\d+(?:\.\d+)?)s?$/.exec(s); // esperar poco siempre vale (ver reglaEsperas)
     // Reglas 4: mirar la salida de una corrida siempre vale, aunque el equipo no tenga tail o test en su lista.
     // Antes el mensaje de la regla de esperas sugería una comprobación que la lista podía negar.
-    const mira = Number((activa || {}).reglas) >= 4 && COMPROBACION.test(s) && !/\.env\b/.test(s);
+    const mira = Number((activa || {}).reglas) >= 4 && (COMPROBACION.test(s) || esLecturaSuelta(s)) && !/\.env\b/.test(s);
     // Reglas 4 con CI: la suite completa (ci.no_local) corre en el CI del proyecto, no en la PC.
     if (Number((activa || {}).reglas) >= 4 && cfg.ci && cfg.ci.workflow && (cfg.ci.no_local || []).includes(s))
       negar(`"${s}" corre en el CI del proyecto, no aquí: tarda y usa la memoria de la PC. En local corre solo las pruebas de lo que tocaste. Cuando esté listo, dile a quien te encargó que lo pase por el CI; el resultado queda en .xi-0/ci/ultimo.md.`);
@@ -618,6 +673,50 @@ function reglaNombreReporte(quien, archivo) {
   if (/\/\.xi-0\//.test(abs) && /^reports?\.md$|^reportes?\.md$/i.test(path.posix.basename(abs)))
     negar(`No llames "${path.posix.basename(abs)}" a un archivo: Claude Code niega a los subagentes escribir archivos con ese nombre. Usa el nombre de tu entrega (Seguridad: .xi-0/seguridad/veredicto.md; si no, uno descriptivo como informe.md) y escribe ahí el mismo contenido.`);
 }
+// Reglas 4: escribir en .xi-0/ desde Bash (> y >>, tee, sed -i) sigue las mismas carpetas que Write/Edit.
+// En una tarea real QA agregó texto a una falla de Seguridad con cat >> (issue 34). Solo se mira .xi-0/, el
+// rastro que cada equipo firma: los logs de una corrida fuera de ahí (> build.log) siguen como antes.
+// Es lectura de texto, como el resto de las reglas de Bash: un script que escribe por dentro no se ve.
+function destinosBash(p) {
+  const salida = [];
+  p.forEach((t, k) => {
+    const m = /^\d?>>?(\S*)$/.exec(t);
+    if (m) salida.push(m[1] || p[k + 1]);
+  });
+  const prog = (t) => String(t || '').replace(/^.*[\/\\]/, '').replace(/\.exe$/i, '');
+  const tee = p.findIndex((t) => prog(t) === 'tee');
+  if (tee >= 0) salida.push(...p.slice(tee + 1).filter((t) => !t.startsWith('-')));
+  if (prog(p[0]) === 'sed' && p.some((t) => /^(-i|--in-place)/.test(t) || /^-[a-zA-Z]*i/.test(t))) {
+    // La primera palabra libre es el guion de sed (también si va tras -e); las demás son archivos.
+    salida.push(...p.slice(1).filter((t) => !t.startsWith('-')).slice(1));
+  }
+  return salida.filter((x) => x && !/^&|^\/dev\/null$/i.test(x));
+}
+function reglaEscriturasBash(cfg, quien, comando, raiz, activa, cwd) {
+  if (quien.rol === 'xi-0' || !reglasRastro(activa)) return;
+  const lista = expandirVariables(piezas(comando));
+  const carpetas = carpetasDePiezas(lista, cwd || raiz);
+  lista.forEach((p, i) => {
+    for (const destino of destinosBash(p)) {
+      const abs = norm(path.resolve(win(carpetas[i]), win(destino)));
+      const wt = raizWorktree(abs);
+      if (!wt || raizPrincipal(wt) !== raiz) continue;
+      const rel = abs.slice(wt.length + 1);
+      if (!rel.startsWith('.xi-0/') || puedeEscribir(cfg, quien, rel, true)) continue;
+      negar(`${quien.equipo} no es dueño de "${rel}" y no puede escribirlo tampoco desde Bash ("${p.join(' ').slice(0, 60)}"). Si es de otro equipo, pídeselo por tu líder de fase; si es tuyo, usa tus carpetas.`);
+    }
+  });
+}
+// Si un equipo es dueño de una ruta relativa al worktree. Su relevo siempre es suyo; desde Bash también el log
+// de su corrida en .xi-0/relevo/<equipo>…, que es donde lo pide la regla de esperas.
+function puedeEscribir(cfg, quien, rel, desdeBash) {
+  if (quien.rol === 'equipo' && rel === `.xi-0/relevo/${quien.equipo}.md`) return true;
+  if (desdeBash && ['equipo', 'ligero'].includes(quien.rol) && rel.startsWith(`.xi-0/relevo/${quien.equipo}`)) return true;
+  const reglas = (cfg.carpetas || {})[quien.equipo] || { incluye: [] };
+  const incluye = Array.isArray(reglas) ? reglas : reglas.incluye;
+  const excluye = Array.isArray(reglas) ? [] : reglas.excluye || [];
+  return coincide(rel, incluye) && !coincide(rel, excluye);
+}
 function reglaCarpetas(cfg, quien, archivo, raiz, activa) {
   const abs = norm(archivo);
   const home = norm(path.join(os.homedir(), '.claude'));
@@ -629,11 +728,10 @@ function reglaCarpetas(cfg, quien, archivo, raiz, activa) {
   // Revisar una rama que ya existe (/xi-0-revisar): nadie cambia el código revisado, solo se escribe en .xi-0/.
   if ((activa || {}).modo === 'revisar' && quien.rol !== 'xi-0' && !rel.startsWith('.xi-0/'))
     negar(`Esta tarea revisa una rama que ya existe: no se cambia "${rel}". Escribe solo en .xi-0/; lo que falte o esté mal va como falla (una prueba que falta es clase "cobertura").`);
-  if (quien.rol === 'equipo' && rel === `.xi-0/relevo/${quien.equipo}.md`) return; // su relevo, sin tocar la config del repo
-  const reglas = (cfg.carpetas || {})[quien.equipo] || { incluye: [] };
-  const incluye = Array.isArray(reglas) ? reglas : reglas.incluye;
-  const excluye = Array.isArray(reglas) ? [] : reglas.excluye || [];
-  if (!coincide(rel, incluye) || coincide(rel, excluye)) {
+  if (!puedeEscribir(cfg, quien, rel, false)) {
+    const reglas = (cfg.carpetas || {})[quien.equipo] || { incluye: [] };
+    const incluye = Array.isArray(reglas) ? reglas : reglas.incluye;
+    const excluye = Array.isArray(reglas) ? [] : reglas.excluye || [];
     negar(`${quien.equipo} no es dueño de "${rel}". Sus carpetas: ${incluye.join(', ') || 'ninguna'}${excluye.length ? ` (sin ${excluye.join(', ')})` : ''}. Pide el cambio al dueño por tu líder de fase.`);
   }
 }
@@ -894,6 +992,7 @@ function atender() {
         reglaComandos(cfg, quien, e.tool_input.command || '', raizTarea, activa);
         reglaCommitChica(quien, e.tool_input.command || '', activa, raizTarea, limite);
         reglaCommitCerrado(cfg, quien, e.tool_input.command || '', activa, raiz, e.cwd);
+        reglaEscriturasBash(cfg, quien, e.tool_input.command || '', raiz, activa, e.cwd);
       }
       else if (['Write', 'Edit', 'NotebookEdit'].includes(e.tool_name)) {
         if (quien.rol === 'desconocido') negar(`"${quien.equipo}" no pertenece al equipo xi-0 y no puede escribir mientras hay una tarea activa.`);
