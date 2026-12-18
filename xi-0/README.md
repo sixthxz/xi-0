@@ -416,6 +416,17 @@ El issue #45 decía que `metricas.js` contaba 0 compañeros. La causa era más s
   - `pruebas/con-servidor.test.js`: 10 casos con un servidor HTTP de verdad.
 - **Queda de #44:** el Chromium de Playwright que QA no puede instalar y el inicio de sesión para capturar el estado actual. Son de la instalación (`npm install` en `~/.claude/xi-0/qa-visual`) y del recorrido de cada proyecto.
 
+## Estado al día en cada paso (2026-12-17)
+
+Prueba A de la sugerencia de ICM: a un agente nuevo, sin memoria, se le dio el `.xi-0/` de una tarea real cortado a mitad de camino (después de Arquitectura). Podía leer como mucho 3 archivos y tenía que decir en qué iba la tarea.
+- **Resultado:** acertó (paso 3, Back end y Front end), pero con confianza media. Lo dedujo porque faltaban archivos, no porque algo lo dijera, y gastó una lectura en un archivo inútil.
+- **La causa:** `estado.md` solo se escribía con el límite en Guardado o Pausa; 3 de 10 tareas archivadas lo tienen.
+- **El cambio:** xi-0 reescribe `estado.md` al cerrar cada paso, con el formato que ya existía más la hora y el último CI. Cuesta unas 20 líneas por paso.
+- **Las otras ideas de ICM quedan fuera por ahora:**
+  - un `check.md` por paso: el guardián ya lee `resultado.md` y `veredicto.md`, y unificarlos es cambio sin beneficio medido;
+  - el tope de contexto: no hay cómo medirlo todavía;
+  - un solo agente para los pasos seriales: necesita la prueba B en una tarea real.
+
 ## Lo que no se pudo implementar tal cual
 
 1. **Esfuerzo por tarea** (negociable): el esfuerzo viene fijo en el archivo de cada agente; la herramienta Agent no lo recibe al lanzar. xi-0 solo puede sugerir "esfuerzo bajo" en el prompt.
