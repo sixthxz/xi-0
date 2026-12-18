@@ -370,11 +370,23 @@ En dos tareas grandes, `ci.js --comprobar` falló después del commit único aun
 - **Avisos:** dice qué archivos sin seguimiento quedaron fuera (mediana) o dentro (chica). Si `--comprobar` no coincide, nombra los archivos que difieren.
 - `pruebas/ci.test.js`: 21 casos (6 nuevos).
 
+## Cómo lee el guardián un comando (2026-12-17)
+
+En las tareas del dashboard, el guardián negó 242 comandos con "no puede ejecutar" (registro de `.claude/xi-0/registro.jsonl`). Muchos eran legítimos y se negaban por cómo estaban escritos: un `for` que corría pruebas permitidas, `git -c safe.directory=…`, `$G log` con `G` asignado en el mismo comando, una subshell `( … )`, `xargs wc -l`. Otros eran lecturas que ninguna lista traía (`sort`, `pwd`, `file`) o que les faltaban a los líderes de fase (`ls`, `cat`). Issues #26, #27, #29, #30, #33, #35, #38 y #39.
+
+- **Se revisa lo que corre:** el cuerpo de un `for` (la línea `for x in …` no corre nada), lo de adentro de `$( )`, `<( )` y `( )` (antes `"$(rm x)"` entre comillas no se revisaba), el comando de `xargs` y el valor de una variable asignada en el mismo comando. `while` y `until` siguen negados: esperar con un bucle es lo que la regla de esperas evita.
+- **Opciones de git que no cambian el subcomando:** `-c safe.directory=…`, `-c core.quotepath=…`, `-C <ruta>`, `--no-pager`. Un `git -c core.hooksPath=…` sigue contando.
+- **Lecturas que valen para todos** (reglas 4, como las comprobaciones de una corrida): `ls`, `cat`, `head`, `tail` sin `-f`, `grep`, `rg`, `find` sin `-exec` ni `-delete`, `sed -n`, `sort` sin `-o`, `uniq`, `diff`, `pwd`, `file`, `readlink`, `stat`, `du`, `mkdir`, `test`, `<programa> --version`, entre otras. `.env` sigue fuera.
+- **DevOps** lee los checks del PR (`gh pr checks`, `gh pr view`, `gh run list/view`). `--watch` cuenta como espera: con un timeout de más de 4 min se niega.
+- **Escrituras en `.xi-0/` desde Bash** (`>`, `>>`, `tee`, `sed -i`) siguen las mismas carpetas que Write/Edit (issue #34). Cada equipo puede escribir el log de su corrida en `.xi-0/relevo/<equipo>…`. Fuera de `.xi-0/` no se revisa, para no negar un `> build.log`.
+- **Agentes:** usan Edit/Write para cambiar archivos, no `sed -i`, `cp` ni `>`. `python`, `node -e` y `awk` no están en las listas por defecto. Y si un comando se niega, no prueban variantes (antes, de 3 a 9 intentos seguidos).
+- **Medido:** los 242 bloqueos reales del dashboard, pasados por el guardián instalado y por el nuevo con la config real (el comando es el que guarda el motivo, hasta 80 caracteres). 144 dejan de bloquearse. De los 95 que siguen, la mayoría deben seguir así: `sed -i`, `python` y `node -e`, `rm`, la suite que corre en el CI y `until`. El resto son listas del proyecto: los `curl` de QA y `node` para Égida. Unos 17 `$G …` no se pueden reproducir porque el registro no guarda la asignación; en uso real pasan.
+
 ## Lo que no se pudo implementar tal cual
 
 1. **Esfuerzo por tarea** (negociable): el esfuerzo viene fijo en el archivo de cada agente; la herramienta Agent no lo recibe al lanzar. xi-0 solo puede sugerir "esfuerzo bajo" en el prompt.
 2. **Probador de Sextante en entorno aislado**: no hay sandbox real; Sextante solo consulta paquetes (`npm view`, `dotnet list`) y no instala.
-3. **Escrituras vía Bash** (`echo > archivo`, `sed -i`) no las ve la regla de carpetas; solo `Write/Edit/NotebookEdit`.
+3. **Escrituras vía Bash** (`echo > archivo`, `sed -i`) fuera de `.xi-0/` no las ve la regla de carpetas; solo `Write/Edit/NotebookEdit`. Dentro de `.xi-0/` sí (reglas 4).
 4. **"Ahorro: salvo para cerrar algo ya empezado"**: el guardián no sabe si un ligero nuevo cierra algo; en Ahorro bloquea todos.
 5. **Panel visual del límite (mod)**: solo la statusline.
 6. **Agent teams en la nube / `-p`**: no crean compañeros (limitación de la plataforma).
