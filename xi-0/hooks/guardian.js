@@ -107,8 +107,17 @@ function nivelLimite(raiz) {
   return { nivel: n, pct };
 }
 
+// Un compañero relanzado mientras el anterior aún se apagaba recibe el nombre con sufijo ("argos-2"): es el
+// mismo equipo. Antes el guardián lo trataba como desconocido y le negaba todo (issues 47, 48 y 49).
+function sinSufijo(nombre) {
+  const m = /^(.+)-\d+$/.exec(nombre || '');
+  if (!m) return nombre;
+  const base = m[1];
+  return TODOS_LIDERES.includes(base) || (/-ligero$/.test(base) && EQUIPOS.includes(base.slice(0, -7))) ? base : nombre;
+}
 // Quién llama: xi-0 (sesión principal), un líder, un ligero (<equipo>-ligero) o desconocido.
-function identificar(agentType) {
+function identificar(tipo) {
+  const agentType = sinSufijo(tipo);
   if (!agentType) return { rol: 'xi-0', equipo: 'xi-0' };
   if (LIDERES_FASE.includes(agentType)) return { rol: 'fase', equipo: agentType };
   if (EQUIPOS.includes(agentType)) return { rol: 'equipo', equipo: agentType };
@@ -665,7 +674,7 @@ function guardarActivos(raiz, e) { fs.writeFileSync(archivoActivos(raiz), JSON.s
 
 function reglaMensaje(quien, entrada, v2, activa) {
   const ti = entrada.tool_input || {};
-  const para = String(ti.to || ti.recipient || '').toLowerCase();
+  const para = sinSufijo(String(ti.to || ti.recipient || '').toLowerCase());
   const msg = ti.message !== undefined ? ti.message : ti.content;
   if (typeof msg !== 'string') return; // mensajes de protocolo (apagado, aprobación de plan) siempre pasan
   const palabras = msg.trim().split(/\s+/).length;
@@ -897,7 +906,7 @@ function atender() {
       else if (e.tool_name === 'SendMessage') reglaMensaje(quien, e, v2, activa);
       break;
     case 'SubagentStop': {
-      const tipo = e.agent_type || '';
+      const tipo = sinSufijo(e.agent_type || '');
       registrar({ decision: 'termina', tipo });
       if (/-ligero$/.test(tipo)) {
         const est = cargarActivos(raiz);

@@ -356,6 +356,12 @@ En cuatro tareas reales (issues #32, #36, #50 y el punto 3 de #31) alguien hizo 
 - **Habilidad:** xi-0 hace el commit único cuando Faro ya entregó su verificación y los equipos cerraron. Al terminar copia otra vez `.xi-0/` al historial, para que entre lo que se escribió después sin commit.
 - **Agentes:** Meridiano y los equipos de Calidad saben que después del commit único no hay commits.
 
+## Equipo relanzado con sufijo (2026-12-17)
+
+En una tarea real se cerró a QA y hubo que relanzarlo para un ajuste chico. El nombre `argos` seguía tomado porque el anterior aún se apagaba, y Claude Code le dio `argos-2`. El guardián lo trató como desconocido: le negó escribir y le dejó solo los comandos de `_desconocido` (issues #47, #48 y #49; 7 bloqueos en 1 min).
+
+- **Guardián:** `<equipo>-<n>`, `<fase>-<n>` y `<equipo>-ligero-<n>` cuentan como el mismo equipo para carpetas, comandos, mensajes (también como destinatario) y la cuenta de ligeros. Un nombre que no es de xi-0 sigue siendo desconocido aunque lleve número.
+
 ## Lo que no se pudo implementar tal cual
 
 1. **Esfuerzo por tarea** (negociable): el esfuerzo viene fijo en el archivo de cada agente; la herramienta Agent no lo recibe al lanzar. xi-0 solo puede sugerir "esfuerzo bajo" en el prompt.
