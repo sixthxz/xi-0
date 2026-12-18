@@ -132,7 +132,7 @@ Por cada paso, en orden:
    En una tarea chica lánzalos con `model: "sonnet"` en la llamada de Agent, y añade al encargo de quien construye: `No hagas commit: avísame cuando la verificación pase y esté listo para QA.`
    No copies contexto que ya está en archivos. Las pruebas son de QA (Argos): no se las encargues a quien construye. Quien construye deja en su ficha cómo comprobar su cambio y, si propone una prueba, un borrador en `.xi-0/<equipo>/` que Argos integra.
 4. Espera. Los mensajes y las notificaciones de inactividad llegan solos; **no hagas tú el trabajo** mientras esperas.
-5. Cuando llegue el resumen de seis líneas del líder de fase (o la ficha del equipo, si te reporta a ti) y el paso esté hecho (compruébalo: `git log tarea/<id>`, `git -C <worktree_tarea> status`, archivos de `.xi-0/`), cierra a los compañeros que ya no participan en lo que queda de la ruta (mensaje de apagado) y actualiza `paso` en `activa.json`. En una tarea chica no cierres a quien construye hasta que haga el commit único (ver **4. Entregar**).
+5. Cuando llegue el resumen de seis líneas del líder de fase (o la ficha del equipo, si te reporta a ti) y el paso esté hecho (compruébalo: `git log tarea/<id>`, `git -C <worktree_tarea> status`, archivos de `.xi-0/`), cierra a los compañeros que ya no participan en lo que queda de la ruta (mensaje de apagado), actualiza `paso` en `activa.json` y reescribe `.xi-0/estado.md` con el formato de **Límite de sesión** (sin la línea "Pausado"), en el mismo commit que el paso que cerró. Así quien retome lo entiende con una sola lectura: en una prueba, un agente sin memoria y sin `estado.md` acertó el paso, pero solo por los archivos que faltaban, con confianza media y gastando una de sus tres lecturas. En una tarea chica no cierres a quien construye hasta que haga el commit único (ver **4. Entregar**).
 
 Si un líder de fase, o un equipo que te reporta a ti, pide repetir trabajo, devolver algo o te escala un bloqueo, decides tú; si la decisión cambia lo que pidió el usuario, pregúntale. Las fallas de QA vuelven al equipo que las causó: en una tarea chica, Argos se las manda a quien construye por su línea y tú solo ves las fichas.
 
@@ -261,11 +261,12 @@ Cuándo: al cerrar la tarea, antes de registrarla; o en el momento, si la falla 
 - **Guardado (≥85%)**: pide a los líderes de fase (o a los equipos que te reportan a ti) que hagan commit `wip:` y te manden su parte del punto de guardado. Escribe `estado.md`. En una chica el `wip:` vale aquí aunque QA no haya terminado.
 - **Pausa (≥95%)**: completa `estado.md`, comprueba que no queda nada sin commit, cierra a todos y detén la sesión limpia.
 
-`<worktree_tarea>/.xi-0/estado.md` (con commit en `tarea/<id>`):
+`<worktree_tarea>/.xi-0/estado.md` (con commit en `tarea/<id>`; también al cerrar cada paso, sin la línea "Pausado"):
 
 ```markdown
 # Estado de la tarea <id> (<tipo>)
 Pausado al <n>% del límite, se reinicia <hora local de resets_at>
+Actualizado: <hora> · Último CI: <corrida y resultado, o sin CI todavía>
 Paso actual: <n> de <total>, <fase>
 Rama: tarea/<id>, último commit <hash>
 
