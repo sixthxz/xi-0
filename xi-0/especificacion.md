@@ -659,7 +659,7 @@ Para pasar QA, y Seguridad si aplica, sobre una rama o un PR que hizo otro: una 
 
 ## 7. Comunicación
 
-Regla general: **la información solo viaja por estas líneas.** Si dos equipos no tienen línea, el mensaje pasa por su líder de fase. Además, cada líder habla con su líder de fase y los líderes de fase con xi-0. Cuando una fase no tiene líder en la tarea (sección 5, Tamaño), sus equipos hablan directo con xi-0: reciben de xi-0 el encargo y le entregan una ficha de hasta 250 palabras, porque no hay quien la resuma.
+Regla general: **la información solo viaja por estas líneas.** Si dos equipos no tienen línea, el mensaje pasa por su líder de fase. Además, cada líder habla con su líder de fase y los líderes de fase con xi-0. Cuando una fase no tiene líder en la tarea (sección 5, Tamaño), sus equipos hablan directo con xi-0: reciben de xi-0 el encargo y le entregan una ficha de hasta 250 palabras, porque no hay quien la resuma. Sin Yunque, DevOps publica y escribe `PR.md`, y habla directo con xi-0 para publicar aunque Meridiano esté activo. Un líder de equipo le escribe a sus propios ligeros por el id que recibió al lanzarlos.
 
 | De | A | Qué pasa | Tipo |
 | :- | :- | :- | :- |
@@ -876,6 +876,8 @@ En una tarea chica, el commit wip de Guardado es el único que se permite antes 
 | Pruebas existentes que cambian, justificadas | `TaskCompleted` de QA: cada archivo de prueba de la rama base que cambió o se borró aparece en "Pruebas existentes que cambiaron" de `validez.md`. |
 | Resumen de fase con evidencia | Hook `PreToolUse` sobre `SendMessage`: un resumen (`estado:`) a xi-0 sin línea `evidencia:` no sale. |
 | Ninguna llamada espera más de 4 minutos | Hook `PreToolUse` sobre `Bash` (todos menos xi-0, con tarea activa): niega `sleep`, `time.sleep`, `Start-Sleep` o `timeout /t` de más de 240 s, y cualquier espera con `timeout` de más de 270 s fuera de segundo plano. `sleep` de hasta 240 s vale aunque no esté en `comandos`. |
+| Líneas que no pasan por el mapa | Hook `PreToolUse` sobre `SendMessage`: sin Yunque, xi-0 y DevOps se escriben directo; un líder de equipo le escribe a un id de agente (`a` + 16 hexadecimales), que solo conoce de los ligeros que lanzó. |
+| Notas de cada equipo (reglas 4) | Hook `PreToolUse` sobre `Write`/`Edit`: cada equipo y sus ligeros escriben en `.xi-0/<equipo>/` (borradores, como una prueba que propone a QA). Sin Yunque, DevOps es dueño de `.xi-0/PR.md`. |
 | Mensajes directos sin líder de fase | Hook `PreToolUse` sobre `SendMessage`: con `fases` en `activa.json`, xi-0 y un equipo cuya fase no tiene líder se escriben directo; la ficha del equipo lleva un máximo de 250 palabras. |
 | Tarea chica sin agentes ligeros | Hook `PreToolUse` sobre `Agent`: niega lanzar un ligero si `tamano` es `chica`. |
 | Tarea chica: un solo commit, después de QA | Hook `PreToolUse` sobre `Bash`: a quien construye le niega `git commit` mientras `qa/resultado.md` no esté completo o haya fallas abiertas. Pasa un `wip:` con el límite en Guardado o Pausa. |
