@@ -393,6 +393,17 @@ En las tareas del dashboard, el guardián negó 242 comandos con "no puede ejecu
   - Se mantiene así porque una prueba escrita por quien no construyó es mejor evidencia. QA ya es el agente que más gasta en 8 de 11 tareas: si eso se vuelve un problema, la opción es que Argos integre el borrador de quien construyó en vez de escribirlo desde cero.
 - **Resumen de fase largo** (issue #28; de 3 a 7 negaciones por tarea, casi siempre por pocas palabras: 122, 124). El máximo sigue en 120. El agente de fase sabe que son unas 15 palabras por línea y que nombra rutas en vez de contarlas. El guardián dice cuántas sobran.
 
+## Una tarea corrió sin guardián (2026-12-17)
+
+El issue #45 decía que `metricas.js` contaba 0 compañeros. La causa era más seria: en ese repo (`service`) no había `registro.jsonl`, porque sus `.claude/settings*.json` no registran el hook. La tarea corrió entera sin guardián: sin carpetas, sin lista de comandos, sin regla de remotos y sin registro. Nada lo avisó. Los hooks se leen de los settings de la carpeta donde se abre la sesión, así que también pasa si la sesión se abre en una carpeta de arriba del repo.
+
+- **Habilidad:** al preparar la tarea, xi-0 corre una sonda: `git -C <repo> push --dry-run xi0-sonda tarea/sonda`. Con el guardián activo se niega siempre: el remoto no existe y no es el permitido. Sin guardián, git falla sin hacer nada. Si contesta git, xi-0 no sigue y se lo dice al usuario.
+- **`instalar.js --revisar`** avisa si ningún `.claude/settings*.json` del repo registra `guardian.js`.
+- **`metricas.js`:**
+  - Sin registro, lo dice en vez de dar 0 sin más.
+  - Compara las horas como fechas. `inicio` puede venir con zona (`-06:00`) y el registro va en UTC; como texto, se contaban eventos de antes de la tarea.
+- `pruebas/metricas.test.js`: 15 casos (2 nuevos). En `pruebas/guardian.test.js` se agregan los dos casos de la sonda.
+
 ## Lo que no se pudo implementar tal cual
 
 1. **Esfuerzo por tarea** (negociable): el esfuerzo viene fijo en el archivo de cada agente; la herramienta Agent no lo recibe al lanzar. xi-0 solo puede sugerir "esfuerzo bajo" en el prompt.

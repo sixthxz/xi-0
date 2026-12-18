@@ -95,6 +95,11 @@ function revisar(repo) {
   if (cfg.rama_base && git(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${cfg.rama_base}`) === null)
     avisos.push(`la rama base "${cfg.rama_base}" no existe en el repo.`);
 
+  // Sin el hook en los settings del repo, una tarea corre sin guardián y nada lo avisa (issue 45: una tarea entera
+  // sin carpetas, comandos ni registro). Los hooks se leen de los settings de la carpeta donde se abre la sesión.
+  const conHook = ['settings.json', 'settings.local.json'].some((n) => /guardian\.js/.test(fs.existsSync(path.join(repo, '.claude', n)) ? fs.readFileSync(path.join(repo, '.claude', n), 'utf8') : ''));
+  if (!conHook) avisos.push(`ni .claude/settings.json ni .claude/settings.local.json registran el hook del guardián: una tarea aquí correría sin reglas. Corre node instalar.js --activar "${aTexto(repo)}": crea .claude/settings.json con los hooks o, si ya existe, deja "hooks" para copiar en .claude/xi-0/settings.propuesto.json. Y abre Claude Code en este repo, no en una carpeta de arriba.`);
+
   const verif = cfg.verificacion || {};
   if (!Object.values(verif).some((v) => Array.isArray(v) && v.length)) avisos.push('"verificacion" está vacía: nadie sabrá cómo comprobar el proyecto.');
 

@@ -85,6 +85,7 @@ En una tarea chica la ruta es `[[<forja o prisma>], ["argos"]]`, más `["faro"]`
 
 1. Id: `<AAAAMMDD>-<slug-corto>` (kebab-case).
 2. Mide el punto de partida: lee `.claude/limite.json` (puede no existir) y anota hora y `five_hour.used_percentage`.
+   Comprueba también que el guardián vigila esta sesión: `git -C "<repo principal>" push --dry-run xi0-sonda tarea/sonda`. Si la respuesta empieza con `[xi-0]`, está activo. Si contesta git (por ejemplo, que `xi0-sonda` no es un repositorio), los hooks no se cargaron: la sesión se abrió en otra carpeta o los settings del repo no los registran. No sigas: dile al usuario que corra `node instalar.js --revisar "<repo>"` y abra Claude Code en el repo. Una tarea en un repo así corrió entera sin guardián.
 3. Rama y worktree de la tarea, desde la rama base de la config:
    ```
    git worktree add <worktrees>/<id> -b tarea/<id> <rama_base>
