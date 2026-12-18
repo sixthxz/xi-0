@@ -26,9 +26,13 @@ require('./anotar.js').alFallar('metricas.js', repo);
 const desde = pos[1] || (JSON.parse(safe(path.join(repo, '.claude', 'xi-0', 'activa.json')) || '{}').inicio);
 function safe(p) { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } }
 
-const filas = (safe(path.join(repo, '.claude', 'xi-0', 'registro.jsonl')) || '')
+// Sin registro, el guardián no corrió en este repo: nada de lo que sigue se puede contar (issue 45).
+const crudoRegistro = safe(path.join(repo, '.claude', 'xi-0', 'registro.jsonl'));
+// Las horas se comparan como fechas: "inicio" puede venir con zona (-06:00) y el registro va en UTC.
+const desdeMs = desde ? new Date(desde).getTime() : NaN;
+const filas = (crudoRegistro || '')
   .split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } })
-  .filter((r) => r && (!desde || r.t >= desde));
+  .filter((r) => r && (Number.isNaN(desdeMs) || new Date(r.t).getTime() >= desdeMs));
 
 const cuenta = (f) => filas.filter(f).reduce((m, r) => ((m[r.tipo || r.quien] = (m[r.tipo || r.quien] || 0) + 1), m), {});
 const lideres = cuenta((r) => r.decision === 'lanza' && !/-ligero$/.test(r.tipo));
@@ -41,6 +45,7 @@ const t0 = desde ? new Date(desde) : filas[0] && new Date(filas[0].t);
 const t1 = filas.length ? new Date(filas[filas.length - 1].t) : null;
 const min = t0 && t1 ? Math.round((t1 - t0) / 60000) : null;
 
+if (!crudoRegistro) console.log(`AVISO: no hay ${path.join(repo, '.claude', 'xi-0', 'registro.jsonl')}. El guardián no corrió en este repo: sus hooks no están en .claude/settings*.json, o la sesión se abrió en otra carpeta. Compañeros, bloqueos y costo salen en 0. Revísalo con: node instalar.js --revisar "${repo}"\n`);
 console.log(`# Métricas xi-0
 - Desde: ${desde || '(sin tarea activa)'}${min != null ? ` · ${min} min hasta el último evento` : ''}
 - Compañeros lanzados (${total(lideres)}): ${fmt(lideres)}

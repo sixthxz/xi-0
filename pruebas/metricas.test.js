@@ -57,6 +57,22 @@ caso('el historial agrupa por tamaño y separa las revisiones', /\| chica \| 1 \
 r = correr('--historial', 'otro-repo');
 caso('el historial filtra por repo', /Sin tareas registradas de otro-repo/.test(r.stdout), r.stdout);
 
+// "inicio" con zona horaria (-06:00) y el registro en UTC: se comparan como fechas, no como texto (issue 45).
+// La tarea empezó hace 30 min; un evento de hace 40 min es de antes y no cuenta.
+tarea('20261217-zona', 'mediana');
+const a = JSON.parse(fs.readFileSync(path.join(dirXi0, 'activa.json'), 'utf8'));
+const local = new Date(Date.now() - 30 * 60000 - 6 * 3600000).toISOString().replace('Z', '-06:00');
+a.inicio = local;
+fs.writeFileSync(path.join(dirXi0, 'activa.json'), JSON.stringify(a));
+fs.appendFileSync(path.join(dirXi0, 'registro.jsonl'), JSON.stringify({ t: hace(40), decision: 'lanza', tipo: 'brujula' }) + '\n');
+r = correr(repo);
+caso('inicio con zona: no cuenta lo de antes', /Compañeros lanzados \(2\)/.test(r.stdout) && !/brujula/.test(r.stdout), r.stdout);
+
+// Sin registro, el guardián no corrió: lo dice en vez de dar 0 sin más.
+fs.rmSync(path.join(dirXi0, 'registro.jsonl'));
+r = correr(repo);
+caso('sin registro avisa que el guardián no corrió', /AVISO: no hay [^\n]*registro\.jsonl[^\n]*El guardián no corrió/.test(r.stdout), r.stdout);
+
 fs.rmSync(path.join(dirXi0, 'activa.json'));
 r = correr(repo, '--registrar');
 caso('sin tarea abierta no registra', r.status === 2 && /antes de borrarla/.test(r.stderr), r.stderr);
