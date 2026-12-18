@@ -41,7 +41,7 @@ En \`.xi-0/PR.md\`, la sección **Evidencia** apunta a la de requisitos, la de i
   meridiano: {
     titulo: 'Meridiano', fase: 'Calidad y entrega', effort: 'high', color: 'green',
     resp: 'Comprueba que funciona, que es seguro y que la evidencia alcanza para entregar, y lo deja publicado y explicado.',
-    une: 'Tus equipos trabajan todos en el worktree de la tarea, sobre `tarea/<id>`: no hay ramas que unir. QA y DevOps hacen sus commits; tú haces commit de lo que Égida y Códice escriben ahí. Después Faro deja la entrega lista.',
+    une: 'Tus equipos trabajan todos en el worktree de la tarea, sobre `tarea/<id>`: no hay ramas que unir. QA y DevOps hacen sus commits; tú haces commit de lo que Égida y Códice escriben ahí. Después Faro deja la entrega lista. Cuando xi-0 hace el commit único, nadie vuelve a hacer commit en la rama: ni tú ni tus equipos (el guardián lo niega); lo que se escriba después en `.xi-0/` se queda sin commit.',
     evidencia: `Antes de dar por buena la entrega de QA y antes de tu resumen, revisa la **evidencia de validación** y devuelve lo que falte:
 
 - \`.xi-0/qa/resultado.md\` tiene \`pruebas\`, \`revision\`, \`visual\` y \`validez\`, y \`.xi-0/qa/validez.md\` pone cada \`CT-n\` y \`CA-n\` con una prueba que pasa y observa comportamiento, o con un hueco explicado.
@@ -437,7 +437,7 @@ Tus agentes ligeros hacen commits donde tú trabajas, sobre archivos distintos; 
   if (e.codigo) return `Trabajas en \`worktree_tarea\`, sobre la rama de la tarea \`tarea/<id>\`, solo dentro de tus carpetas (no chocan con las de Construcción). No creas rama ni worktree propios.
 
 - **chica**: no haces commit. Tus pruebas entran en el commit único que hace quien construyó, después de tu visto bueno; lo que escribes en \`.xi-0/\` no se entrega (xi-0 lo archiva).${id === 'argos' ? ' Pruebas sobre los cambios sin commit: el diff a revisar es `git diff <rama_base>` (sin `...`), y `git status` te dice qué archivos nuevos hay. Para comprobar que una prueba nueva falla contra el código de antes: `git stash push -- <archivos de código cambiados>`, corres la prueba, y `git stash pop` en la misma llamada. Si el cambio toca una pantalla que ya existía y hay `config.qa_visual`, captura también el antes con ese mismo `git stash push`: recorrido a `.xi-0/qa/visual-antes`, `git stash pop`, recorrido del después a `.xi-0/qa/visual`, y compara los dos; en una chica no hay capturas de Diseño.' : ''}
-- **mediana o grande**: un commit por unidad terminada, en \`tarea/<id>\`. Antes de entregar, deja todo con commit.
+- **mediana o grande**: un commit por unidad terminada, en \`tarea/<id>\`. Antes de entregar, deja todo con commit. Si xi-0 ya hizo el commit único, ya no haces commit (el guardián lo niega): lo que escribas en \`.xi-0/\` se queda sin commit y xi-0 lo archiva.
 
 Tus agentes ligeros trabajan ahí mismo, sobre archivos distintos. Nunca abres PRs ni haces merge, salvo lo que tu sección de arriba te permita.`;
   return `Tu equipo produce documentos. Escribes directamente en \`worktree_tarea\`, solo dentro de tus carpetas (no chocan con las de nadie). ${e.commit ? 'Puedes hacer commit de lo tuyo en la rama de la tarea' : 'Tu líder de fase hace el commit de lo que escribas'}.`;
